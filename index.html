@@ -296,6 +296,27 @@
   .stat3 span { font-size: 15px; color: var(--muted); font-weight: 600; }
   .adminbtn { min-height: 48px; padding: 6px 14px; border-radius: 16px; background: var(--ink); color: #fff; font-size: 16px; font-weight: 700; align-self: center; }
   @media (prefers-reduced-motion: reduce) { .icon.pulse, .loading .bowl, .loading .shadow, .loading .dots span, .skel { animation: none; } }
+  /* 🎓 บทสอนน้องพร้อม (พากดทีละปุ่ม · ข้อมูลฝึก ไม่ส่งเข้าร้านจริง) */
+  #tut { position: fixed; inset: 0; z-index: 300; pointer-events: none; }
+  #tut[hidden] { display: none; }
+  #tut .tb { position: fixed; pointer-events: auto; }
+  #thole { position: fixed; border-radius: 16px; box-shadow: 0 0 0 9999px rgba(33,20,13,.62); pointer-events: none; }
+  #thole.on::after { content: ''; position: absolute; inset: -6px; border: 4px solid #FFC21A; border-radius: 20px; animation: tpulse 1.2s infinite; }
+  @keyframes tpulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+  #thand { position: fixed; font-size: 44px; pointer-events: none; animation: ttap 1s infinite; }
+  #thand[hidden] { display: none; }
+  @keyframes ttap { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-6px, -10px); } }
+  #tbadge { position: fixed; top: 8px; left: 8px; background: #FEF0C7; color: #8A5300; border: 2px dashed #D97706; border-radius: 12px; padding: 4px 10px; font-weight: 700; font-size: 14px; }
+  #tskip { position: fixed; top: 8px; right: 8px; pointer-events: auto; background: #fff; border: 0; border-radius: 999px; padding: 0 16px; min-height: 40px; font-weight: 700; font-size: 15px; color: #7A6255; font-family: inherit; }
+  #tcoach { position: fixed; left: 10px; right: 10px; max-width: 460px; margin: 0 auto; display: flex; gap: 6px; align-items: flex-end; pointer-events: auto; }
+  .tbub { flex: 1; background: #fff; color: #21140D; border: 3px solid #21140D; border-radius: 22px; padding: 12px 14px; box-shadow: 0 4px 0 #21140D; font: 700 19px/1.45 var(--display); }
+  .tbub small { display: block; font: 600 15px/1.4 "Noto Sans Thai Looped", sans-serif; color: #7A6255; margin-top: 4px; }
+  .tbub .tnx { display: block; margin-top: 10px; min-height: 52px; width: 100%; border: 0; border-radius: 14px; background: var(--brand); color: #fff; font: 700 19px var(--display); box-shadow: 0 3px 0 #9A3412; }
+  .tsteps { display: flex; gap: 4px; margin-bottom: 8px; }
+  .tsteps i { flex: 1; height: 5px; border-radius: 3px; background: #F1DFD1; }
+  .tsteps i.on { background: var(--brand); }
+  .twig { animation: twig .4s; }
+  @keyframes twig { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 </style>
 </head>
 <body>
@@ -309,6 +330,8 @@
 <main id="app"><div class="loading"><div class="bowl"></div><div class="shadow"></div><div class="msg">น้องพร้อมวิ่งมาแล้วน้า~</div><div class="dots"><span></span><span></span><span></span></div></div><div class="skel s2"></div><div class="skel"></div><div class="skel s3"></div></main>
 <nav class="tabs" id="tabs" hidden></nav>
 <div id="toast"></div>
+<div id="tut" hidden><div class="tb"></div><div class="tb"></div><div class="tb"></div><div class="tb"></div><div id="thole"></div><div id="thand">👆</div>
+  <div id="tbadge">🎓 โหมดฝึก · ของจริงไม่ถูกบันทึก</div><button id="tskip" type="button" onclick="endTut(false)">ข้ามบทสอน</button><div id="tcoach"></div></div>
 
 <script>
 'use strict';
@@ -324,7 +347,7 @@ const MON = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','ม�
 const MON_FULL = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 
 let S = null;            // สถานะล่าสุดจากเซิร์ฟเวอร์
-const APP_V = '2026-11-10b';
+const APP_V = '2026-12-18a';
 const KS = ':' + String(API_URL).slice(-24);   // ต่อท้ายคีย์ localStorage ทุกตัว กันชนกับระบบอื่นที่ใช้โดเมน github.io เดียวกัน
 const LK = 'kp.liff:' + String(API_URL).slice(-24);   // คีย์จำ LIFF ID แยกตามระบบ   // รุ่นหน้าแอป — ขึ้นท้ายจอ ไว้เช็คว่าอัปไฟล์ใหม่ขึ้น GitHub แล้วจริง (แก้ทุกครั้งที่ปล่อยรุ่นใหม่)
 /** ป้ายท้ายจอ: รุ่นหน้าแอป + เปิดจากที่ไหน (กลุ่ม = กดเข้างานแล้วแจ้งกลุ่มเองได้) */
@@ -463,7 +486,7 @@ async function boot() {
 let markReady = null;
 const ready = new Promise(r => { markReady = r; });
 function snapKey() { return 'kp.st' + KS + ':' + (SHOP || ''); }
-function saveSnap(j) { try { if (SHOP && j && j.ok && j.registered) localStorage.setItem(snapKey(), JSON.stringify(j)); } catch (e) {} }
+function saveSnap(j) { try { if (!j._p && SHOP && j && j.ok && j.registered) localStorage.setItem(snapKey(), JSON.stringify(j)); } catch (e) {} }
 function loadSnap() {
   try { const j = JSON.parse(localStorage.getItem(snapKey()) || 'null'); return j && j.ok && j.shopId === SHOP ? j : null; }
   catch (e) { return null; }
@@ -490,6 +513,7 @@ function fatal(msg) {
 
 // ---------- คุยกับเซิร์ฟเวอร์ ----------
 async function api(action, extra) {
+  if (PRACTICE) return practiceApi(action, extra);      // 🎓 โหมดฝึก: ไม่ส่งอะไรออกจากเครื่อง
   await ready;                                         // กดก่อน LINE พร้อม → รอ token (เวลาที่แตะอยู่ใน extra แล้ว)
   const body = JSON.stringify(Object.assign({ action, idToken, shop: SHOP }, extra || {}));
   const res = await fetch(API_URL + '?api=1', { method: 'POST', body });   // text/plain → ไม่ต้อง preflight
@@ -505,11 +529,13 @@ async function api(action, extra) {
 async function refresh(first) {
   try {
     const j = await api('state');
+    if (!!PRACTICE !== !!(j && j._p)) return;          // คำตอบค้างจากก่อน/หลังโหมดฝึก ไม่เอามาทับ
     if (j && j.locked) { IS_ADMIN = !!j.admin; NO_SHOP = j; S = null; if (tab !== 'admin') renderNoShop(); else renderAdmin(); return; }
     if (j && j.noShop) { IS_ADMIN = !!j.admin; NO_SHOP = j; S = null; if (tab !== 'admin') renderNoShop(); else renderAdmin(); return; }
     if (!j.ok) throw new Error(j.error || 'โหลดไม่สำเร็จ');
     NO_SHOP = null;
     setState(j);
+    if (!PRACTICE) tutSync();
   } catch (e) {
     if (first) fatal('โหลดข้อมูลไม่สำเร็จ: ' + e.message + '\nลองปิดแล้วเปิดใหม่');
     else toast('⚠️ เน็ตไม่เสถียร — ตัวเลขอาจยังไม่อัปเดต', 'warn');
@@ -517,6 +543,7 @@ async function refresh(first) {
 }
 
 function setState(j) {
+  if (!!PRACTICE !== !!j._p) return;                   // ข้อมูลจริงที่มาถึงระหว่างฝึก (หรือข้อมูลฝึกที่มาหลังจบ) ไม่ทับ
   S = j;
   IS_ADMIN = !!j.admin;
   if (j.shopId && j.shopId !== SHOP) rememberShop(j.shopId);
@@ -618,7 +645,7 @@ function twoTap(id, fn) {
   if (armed === id) { armed = ''; clearTimeout(armTimer); fn(); return; }
   armed = id;
   clearTimeout(armTimer);
-  armTimer = setTimeout(() => { armed = ''; render(); }, 6000);
+  armTimer = setTimeout(() => { armed = ''; render(); }, PRACTICE ? 30000 : 6000);
   render();
 }
 
@@ -699,7 +726,7 @@ function inGroup() {
 }
 /** บันทึกลงชีตเสร็จก่อนเสมอ แล้วค่อยส่ง · ส่งพลาด → เก็บไว้ให้กด "ส่งแจ้งอีกครั้ง" (เวลาที่บันทึกไม่หาย) */
 async function shareToGroup(text, card, picked) {
-  if (!text) return;
+  if (!text || PRACTICE) return;                 // 🎓 โหมดฝึก: ไม่ส่งอะไรเข้ากลุ่ม
   if (!inGroup()) {   // เปิดจากริชเมนู/แชทบอท/เบราว์เซอร์ → ส่งตรงเข้ากลุ่มไม่ได้: เปิดหน้าเลือกกลุ่มให้ทันที (แตะกลุ่มร้านครั้งเดียว)
     setPendingShare(text);                       // เลือกไม่สำเร็จ/ปิดหน้าเลือก = การ์ดค้างแจ้งยังอยู่
     if (liff.isApiAvailable && liff.isApiAvailable('shareTargetPicker')) {
@@ -1044,6 +1071,7 @@ function renderTime() {
   }));
   on('bClose', () => twoTap('close', () => doClose()));
   wireSwap();
+  tutHook();
 }
 
 // ---------- 🔁 ขอสลับกะ: เลือกวัน + เพื่อน → เพื่อนกดยินยอมในแอป → สลับทันที + แจ้งกลุ่ม ----------
@@ -1102,6 +1130,10 @@ async function doClose(time) {
 // ---------- เช็คอิน GPS ----------
 async function checkIn() {
   if (busy.checkin) return;
+  if (PRACTICE) {                            // 🎓 โหมดฝึก: ไม่เปิดกล้อง ไม่หาตำแหน่ง
+    const tap = nowMs();
+    return act('checkin', { at: tap, lat: 0, lng: 0, acc: 0 }, s => { s.today = { status: ST_WORK, in: hhmm(tap), out: '', early: '', rounds: 0 }; });
+  }
   const tap = nowMs();                       // รอบ A: เวลาที่แตะ ก่อนรอ GPS (สูงสุด ~10 วิ)
   let photo = '';
   if (S.photo) {                             // ร้านที่เปิด "ถ่ายรูปตอนเข้างาน" → ถ่ายก่อน แล้วค่อยหาตำแหน่ง
@@ -1196,7 +1228,7 @@ function calCell(c) {
   if (!c.off && !st.length) tag = isPass ? '' : (units ? `−${units}` : '0');
   if (st.length) tag = st[0].type === 'ขอเข้าสาย' ? 'สาย' : st[0].type.replace('ลา', '');
   if (leaveSel.indexOf(c.k) >= 0) cls = 'on';
-  return `<button data-k="${c.k}" class="${cls}" ${shut ? 'disabled' : ''}>${+c.k.slice(8)}${tag ? `<i>${esc(tag)}</i>` : ''}</button>`;
+  return `<button data-k="${c.k}" class="${cls}${c.ahead > 0 ? ' fut' : ''}" ${shut ? 'disabled' : ''}>${+c.k.slice(8)}${tag ? `<i>${esc(tag)}</i>` : ''}</button>`;
 }
 
 function renderLeave() {
@@ -1254,7 +1286,7 @@ function renderLeave() {
     ${sum}
     <button class="btn" id="lvGo" ${picked.length && !busy.leave ? '' : 'disabled'}>${busy.leave ? '<span class="busy">กำลังส่ง</span>' :
       picked.length ? `ส่ง${isPass ? 'ขอเข้าสาย' : 'ใบลา'} ${picked.length} วัน` : 'แตะวันในปฏิทินก่อน'}<small>ระบบนับให้ทันที · ผู้จัดการตรวจตอนปิดงวด</small></button>
-    ${mine ? `<div class="gap"></div><div class="card"><h2>ใบลาของฉัน</h2><div class="list">${mine}</div></div>` : ''}`;
+    ${mine ? `<div class="gap"></div><div class="card" id="myLv"><h2>ใบลาของฉัน</h2><div class="list">${mine}</div></div>` : ''}`;
   app.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { leaveType = b.dataset.t; leaveSel = []; render(); });
   app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
     const k = b.dataset.k, i = leaveSel.indexOf(k);
@@ -1267,13 +1299,15 @@ function renderLeave() {
     if (r && r.ok) leaveSel = [];
     render();
   };
+  tutHook();
 }
 
 // ---------- ของฉัน ----------
 let myText = '';
 async function loadMy() {
-  try { const r = await api('my'); myText = r.ok ? r.text : (r.error || ''); }
-  catch (e) { myText = '📶 โหลดไม่สำเร็จ ลองใหม่'; }
+  const g = TUT_GEN;
+  try { const r = await api('my'); if (g !== TUT_GEN) return; myText = r.ok ? r.text : (r.error || ''); }
+  catch (e) { if (g !== TUT_GEN) return; myText = '📶 โหลดไม่สำเร็จ ลองใหม่'; }
   if (tab === 'my') renderMy();
 }
 function renderMy() {
@@ -1305,12 +1339,17 @@ function renderMy() {
     moreBox('my', '<button class="btn quiet" id="myR" style="margin:0">โหลดใหม่<small>ดึงยอดล่าสุดอีกครั้ง</small></button>') : '');
   const mr = document.getElementById('myR');
   if (mr) mr.onclick = () => { moreOpen = ''; myText = ''; renderMy(); loadMy(); };
+  tutHook();
 }
 
 // ---------- ประวัติแก้ไข — ทุกคนเปิดดูได้ (สเปค 4.8 ชั้น 3) ----------
 let auditData = null, auditPeriod = 0;
 async function loadAudit() {
-  try { auditData = await api('audit', { period: auditPeriod }); } catch (e) { auditData = { ok: false, error: '📶 โหลดไม่สำเร็จ' }; }
+  const g = TUT_GEN;
+  let r;
+  try { r = await api('audit', { period: auditPeriod }); } catch (e) { r = { ok: false, error: '📶 โหลดไม่สำเร็จ' }; }
+  if (g !== TUT_GEN) return;
+  auditData = r;
   if (tab === 'audit') renderAudit();
 }
 function auditItem(a) {
@@ -1334,12 +1373,13 @@ function renderAudit() {
     `<div class="row" style="justify-content:space-between;flex-wrap:nowrap;margin-bottom:10px"><h2 style="margin:0;font-family:var(--display)">${auditPeriod === 0 ? 'งวดนี้' : 'งวดก่อน'}</h2>${moreBtn('audit')}</div>` +
     moreBox('audit', `<button class="btn quiet" data-p="${other}" style="margin:0">ดู${other === -1 ? 'งวดก่อน' : 'งวดนี้'}</button>`) + body;
   document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { moreOpen = ''; auditPeriod = +b.dataset.p; auditData = null; renderAudit(); loadAudit(); });
+  tutHook();
 }
 
 // ---------- ผู้จัดการ (สเปค 4.7) ----------
 let bossDate = '', bossOpen = '', mgReason = '', shiftWk = '', shiftSel = '';
 async function loadBoss() {
-  const k = bossTab;
+  const k = bossTab, g = TUT_GEN;
   try {
     let r;
     if (k === 'today') r = await api('bossToday', { date: bossDate });
@@ -1347,8 +1387,9 @@ async function loadBoss() {
     else if (k === 'pay') r = await api('payPreview');
     else if (k === 'shift') r = await api('shiftWeek', { week: shiftWk });
     else r = await api('ownerSettings');
+    if (g !== TUT_GEN) return;
     bossCache[k] = r;
-  } catch (e) { bossCache[k] = { ok: false, error: '📶 โหลดไม่สำเร็จ' }; }
+  } catch (e) { if (g !== TUT_GEN) return; bossCache[k] = { ok: false, error: '📶 โหลดไม่สำเร็จ' }; }
   if (tab === 'boss' && bossTab === k) renderBoss();
 }
 
@@ -1370,11 +1411,12 @@ function renderBoss() {
   app.innerHTML = `<div class="seg">${subs.map(s => `<button data-s="${s[0]}" class="${bossTab === s[0] ? 'on' : ''}">${s[1]}</button>`).join('')}</div>` + body;
   app.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { bossTab = b.dataset.s; renderBoss(); loadBoss(); });
   wireBoss(app);
+  tutHook();
 }
 
 function manageBox(x, r) {
   const self = x.name === S.me.name, work = x.status === ST_WORK;
-  const row = (label, ctl, kind) => `<div class="row mrow"><span class="mlabel">${label}</span>${ctl}
+  const row = (label, ctl, kind) => `<div class="row mrow" data-row="${kind}"><span class="mlabel">${label}</span>${ctl}
     <button class="small-btn" data-m="${kind}">บันทึก</button></div>`;
   let h = `<div class="mbox">
     <input id="mReason" value="${esc(mgReason)}" placeholder="${self ? 'เหตุผล (ต้องใส่ — แก้ของตัวเอง)' : 'เหตุผล (ไม่บังคับ)'}" style="width:100%">`;
@@ -1510,7 +1552,9 @@ function bossShiftHtml(r) {
 }
 function sendShift(r, body, key) {
   clearTimeout(shiftTimers[key]);
+  const g = TUT_GEN;
   shiftTimers[key] = setTimeout(async () => {
+    if (g !== TUT_GEN) return;                 // แตะในโหมดฝึกแล้วออกเร็ว: ไม่ส่งของฝึกไปร้านจริง
     try {
       const res = await api('setShift', Object.assign({ week: r.week, rid: Date.now().toString(36) + Math.random().toString(36).slice(2) }, body));
       if (!res.ok) { toast(res.text || res.error || 'บันทึกไม่สำเร็จ', 'bad', 6000); loadBoss(); }
@@ -2378,6 +2422,305 @@ function renderAdmShop(app) {
   if ($('sUntilGo')) $('sUntilGo').onclick = async () => { const res = await act('adminSetShop', { shop: sh.id, until: $('sUntil').value }); if (res && res.ok) loadAdmin(); };
   if ($('sClose')) $('sClose').onclick = () => twoTap('sClose', async () => { const res = await act('adminSetShop', { shop: sh.id, status: closed ? 'ใช้งาน' : 'ปิด' }); if (res && res.ok) loadAdmin(); });
 }
+
+// ---------- 🎓 บทสอนน้องพร้อม: พากดทีละปุ่มบนหน้าจอจริง แต่ใช้ข้อมูลฝึก (ไม่ส่งอะไรเข้าร้านจริง) ----------
+// เปิดหน้าไหนครั้งแรก → น้องพร้อมสอนหน้านั้นเอง (กด "ข้ามบทสอน" ได้) · งานที่ต้องไปต่ออีกหน้า สอนต่อกันไปเลย
+// จำว่าเรียนแล้วตามบัญชี LINE ที่เซิร์ฟเวอร์ (เปลี่ยนมือถือก็ไม่สอนซ้ำ) + จำในเครื่องสำรองไว้
+var PRACTICE = null, REAL = null, TUT_AUTO = false, TUT_FRESH = false, tutWait = null, TUT_GEN = 0;
+var TUT = { k: '', i: 0, tick: 0, deb: 0, scrolled: false, miss: 0, go: false };
+var T_IN = 'นี่เป็นการฝึก กดผิดก็ไม่เป็นไร ของจริงไม่ถูกบันทึก';
+var T_END = 'อยากฝึกอีกรอบ แตะปุ่ม 🎓 ท้ายหน้าได้ตลอดน้า';
+var tutMoney = () => !S.noMoney && S.me.money !== false;
+var END = (say, mood) => ({ say, sub: T_END, next: 'เสร็จแล้ว', mood: mood || 'party' });
+var LESSONS = {
+  time: { title: 'ลงเวลา', keys: ['time', 'my'], ok: () => !S.me.noClock, steps: [
+    { say: 'สวัสดีน้า~ น้องพร้อมจะพาลงเวลาทีละขั้น', sub: T_IN, next: 'เริ่มเลย' },
+    { sel: '#bIn', tap: 1, mood: 'wink', say: 'มาถึงร้านแล้ว แตะ "เข้างาน"',
+      sub: () => S.photo ? 'ของจริงจะเปิดกล้องให้ถ่ายรูปก่อน แล้วหาตำแหน่งให้เอง' : 'ของจริงระบบหาตำแหน่งให้เอง ต้องอยู่ที่ร้านนะ' },
+    { sel: '#app .card.hero', mood: 'party', say: 'เข้างานแล้ว! เวลาเข้าขึ้นตรงนี้',
+      sub: 'ของจริงจะแจ้งในกลุ่มร้านให้ด้วย ถ้าไม่ได้เปิดจากกลุ่ม แตะส่งแล้วเลือกกลุ่มร้าน', next: 'เข้าใจแล้ว' },
+    { sel: '#bOut, #bEarly', tap: 1, mood: 'sleepy', say: 'ตอนเลิกงาน แตะปุ่มนี้', sub: 'ต้องแตะ 2 ครั้ง กันกดพลาด' },
+    { sel: '#bOut, #bEarly', tap: 1, mood: 'wink', say: 'แตะอีกครั้งเพื่อยืนยัน' },
+    { sel: '#tabs [data-tab="my"]', tap: 1, mood: 'happy',
+      say: () => tutMoney() ? 'อยากรู้ว่าได้เงินเท่าไหร่ แตะ "ของฉัน" ด้านล่าง' : 'อยากดูวันทำงานของตัวเอง แตะ "ของฉัน" ด้านล่าง' },
+    { sel: '#app .card', mood: 'party', say: () => tutMoney() ? 'ยอดถึงตอนนี้ ระบบคิดให้เองทุกวัน' : 'สรุปงวดนี้ ระบบคิดให้เองทุกวัน',
+      sub: 'ตัวเลขในโหมดฝึกเป็นตัวอย่าง', next: 'เข้าใจแล้ว' },
+    END('เย้~ ลงเวลาเป็นแล้ว!')] },
+  leave: { title: 'ขอลา', keys: ['leave'], ok: () => !S.me.noClock, steps: [
+    { say: 'สวัสดีน้า~ น้องพร้อมจะพาส่งใบลา', sub: T_IN, next: 'เริ่มเลย' },
+    { sel: '#app .seg', mood: 'search', say: 'เลือกก่อนว่าจะ ลากิจ ลาป่วย พักร้อน หรือขอเข้าสาย', sub: 'ตอนนี้เลือก "ลากิจ" ไว้ให้แล้ว', next: 'เข้าใจแล้ว' },
+    { sel: '#app .cal button.fut[data-k]:not([disabled])', tap: 1, mood: 'wink', say: 'แตะวันที่จะลา', sub: 'เลือกได้หลายวัน แตะซ้ำ = ไม่เอาวันนั้น' },
+    { sel: '#lvGo', tap: 1, mood: 'happy', say: 'ดูสรุปแล้ว แตะปุ่มส่งใบลา', sub: 'ระบบนับแรงที่หักให้เอง' },
+    { sel: '#myLv', mood: 'party', say: 'ใบลาขึ้นตรงนี้แล้ว', sub: 'ผู้จัดการจะติ๊กยืนยันในแอป · ลาผิดวัน แตะ ⋯ แล้วยกเลิกได้', next: 'เข้าใจแล้ว' },
+    END('เย้~ ส่งใบลาเป็นแล้ว!')] },
+  my: { title: 'ของฉัน', keys: ['my'], ok: () => !S.me.noClock, steps: [
+    { say: 'หน้านี้ดูสรุปของตัวเองน้า', sub: T_IN, next: 'เริ่มเลย' },
+    { sel: '#app .card', mood: 'happy', say: () => tutMoney() ? 'ยอดถึงตอนนี้ ระบบคิดให้เองทุกวัน' : 'สรุปงวดนี้ ระบบคิดให้เองทุกวัน',
+      sub: 'ตัวเลขในโหมดฝึกเป็นตัวอย่าง', next: 'เข้าใจแล้ว' },
+    { sel: '#app .card .list', opt: 1, mood: 'search', say: 'แต่ละแถวบอกว่าได้หรือหักจากอะไร', sub: 'ตัวแดง = หัก', next: 'เข้าใจแล้ว' },
+    { sel: '[data-more="my"]', opt: 1, mood: 'wink', say: 'อยากดึงยอดล่าสุด แตะ ⋯ แล้วแตะ "โหลดใหม่"', next: 'เข้าใจแล้ว' },
+    END('เย้~ ดูสรุปของตัวเองเป็นแล้ว!')] },
+  audit: { title: 'ประวัติแก้ไข', keys: ['audit'], ok: () => true, steps: [
+    { say: 'หน้านี้ดูว่าผู้จัดการแก้อะไรไปบ้าง ทุกคนในร้านเห็นเหมือนกัน', sub: T_IN, next: 'เริ่มเลย' },
+    { sel: '#app .list .item', mood: 'search', say: 'แต่ละแถวบอกว่า ใครแก้ แก้อะไรของใคร จากเท่าไหร่เป็นเท่าไหร่', sub: 'ใต้แถวคือเหตุผลที่แก้', next: 'เข้าใจแล้ว' },
+    { sel: '[data-more="audit"]', tap: 1, mood: 'wink', say: 'อยากดูงวดก่อน แตะ ⋯' },
+    { sel: '#app [data-p]', mood: 'happy', say: 'แตะปุ่มนี้เพื่อสลับไปดูงวดก่อน', next: 'เข้าใจแล้ว' },
+    END('เย้~ ดูประวัติแก้ไขเป็นแล้ว!')] },
+  'boss.today': { title: 'หน้าผู้จัดการ', keys: ['boss.today', 'audit'], ok: () => !!S.me.boss, steps: [
+    { say: 'สวัสดีน้า~ น้องพร้อมจะพาดูหน้าผู้จัดการ', sub: T_IN, next: 'เริ่มเลย' },
+    { sel: '#app .card .list', mood: 'search', say: 'นี่คือทุกคนวันนี้ ใครมา ใครสาย ใครยังไม่มา', sub: 'รายชื่อในโหมดฝึกเป็นตัวอย่าง', next: 'เข้าใจแล้ว' },
+    { sel: '#app [data-open]', tap: 1, mood: 'wink', say: 'มีคนลืมกดหรือกดผิด แตะ "จัดการ" ที่ชื่อคนนั้น' },
+    { sel: '#mReason', type: 1, mood: 'search', say: 'พิมพ์เหตุผลสั้นๆ', sub: 'ลองพิมพ์ ลืมกด' },
+    { sel: '#app [data-row="editIn"]', hit: '[data-m="editIn"]', tap: 1, mood: 'wink', say: 'แก้เวลาเข้าในช่องนี้ แล้วแตะ "บันทึก"', sub: 'ฝึกนี้แตะบันทึกได้เลย' },
+    { sel: '#tabs [data-tab="audit"]', tap: 1, mood: 'happy', say: 'ทุกการแก้ ทุกคนในร้านเห็นที่หน้า "ประวัติ" แตะดูเลย' },
+    { sel: '#app .list .item', mood: 'party', say: 'นี่ไง การแก้เมื่อกี้ ขึ้นชื่อคุณกับเหตุผลด้วย', sub: 'พนักงานเห็นเหมือนกัน แก้อะไรต้องมีเหตุผลน้า', next: 'เข้าใจแล้ว' },
+    END('เย้~ แก้เวลาพนักงานเป็นแล้ว!')] },
+  'boss.leaves': { title: 'ติ๊กใบลา', keys: ['boss.leaves'], ok: () => !!S.me.boss, steps: [
+    { say: 'หน้านี้ดูใบลาของทุกคนน้า', sub: T_IN, next: 'เริ่มเลย' },
+    { sel: '#app .card .note', mood: 'search', say: 'ระบบนับแรงให้แล้ว ผู้จัดการแค่ดูว่าถูกไหม', sub: 'ติ๊กให้ครบก่อนปิดงวด', next: 'เข้าใจแล้ว' },
+    { sel: '#app [data-ok]', tap: 1, mood: 'wink', say: 'ใบนี้ถูกต้อง แตะ "✔️ ถูกต้อง"' },
+    { sel: '#app [data-no]', opt: 1, mood: 'sweat', say: 'ถ้าไม่ถูก แตะ "ไม่อนุมัติ"', sub: 'ต้องแตะ 2 ครั้ง กันกดพลาด', next: 'เข้าใจแล้ว' },
+    END('เย้~ ติ๊กใบลาเป็นแล้ว!')] },
+  'boss.shift': { title: 'จัดตารางกะ', keys: ['boss.shift'], ok: () => !!(S.me.boss && S.shift), steps: [
+    { say: 'หน้านี้จัดตารางกะของทุกคนน้า', sub: T_IN, next: 'เริ่มเลย' },
+    { sel: '#app button[data-sc]', tap: 1, mood: 'wink', say: 'แตะช่องเพื่อเปลี่ยนกะ', sub: 'แตะอีก = กะถัดไป · บันทึกให้เองทันที' },
+    { sel: '#app button[data-sn]', mood: 'search', say: 'แตะชื่อคน = ตั้งกะทั้งสัปดาห์ทีเดียว', next: 'เข้าใจแล้ว' },
+    { sel: '#shCopy', opt: 1, mood: 'happy', say: 'ปุ่มเขียว = ใช้กะเหมือนสัปดาห์ก่อนทุกคน', sub: 'แล้วค่อยแตะแก้เฉพาะช่อง', next: 'เข้าใจแล้ว' },
+    END('เย้~ จัดตารางกะเป็นแล้ว!')] }
+};
+
+// ---------- จำว่าเรียนแล้ว ----------
+var TUT_LK = 'kp.tut' + KS;
+function tutLocal() { try { return (localStorage.getItem(TUT_LK) || '').split(',').filter(Boolean); } catch (e) { return []; } }
+function tutLearned(k) { return tutLocal().indexOf(k) >= 0 || String((S && S.tut) || '').split(',').indexOf(k) >= 0; }
+function tutMark(keys) {
+  const have = tutLocal();
+  keys.forEach(k => { if (have.indexOf(k) < 0) have.push(k); });
+  try { localStorage.setItem(TUT_LK, have.join(',')); } catch (e) {}
+  if (S) S.tut = Array.from(new Set(String(S.tut || '').split(',').filter(Boolean).concat(keys))).join(',');
+  tutSend(keys);
+}
+// บอกเซิร์ฟเวอร์เงียบๆ · พลาดก็ไม่กวน เปิดแอปครั้งหน้าส่งใหม่เอง (tutSync)
+function tutSend(keys) { if (keys.length) api('tutDone', { keys }).catch(() => {}); }
+function tutSync() {   // หลังได้ข้อมูลสดจากเซิร์ฟเวอร์: ของที่เครื่องจำแต่เซิร์ฟเวอร์ยังไม่รู้ → ส่งให้
+  TUT_FRESH = true;
+  if (S && S.tut !== undefined) {
+    const srv = String(S.tut || '').split(',');
+    tutSend(tutLocal().filter(k => srv.indexOf(k) < 0));
+  }
+  tutHook();                                           // ข้อมูลสดมาแล้ว: หน้านี้ยังไม่เคยเรียน → เริ่มสอน
+}
+var tutPage = () => tab === 'boss' ? 'boss.' + bossTab : tab;
+
+/** เรียกท้ายการวาดทุกหน้า: ใส่ปุ่ม 🎓 + เปิดหน้านี้ครั้งแรก = สอนเอง */
+function tutHook() {
+  if (PRACTICE || !S || !S.registered) return;
+  const k = tutPage(), L = LESSONS[k], app = document.getElementById('app');
+  if (!L || !L.ok()) return;
+  if (app && !document.getElementById('tutAgain')) {
+    const d = document.createElement('div');
+    d.className = 'center'; d.style.margin = '18px 0 4px';
+    d.innerHTML = `<button class="small-btn ghost" id="tutAgain">🎓 ให้น้องพร้อมสอนหน้านี้</button>`;
+    app.appendChild(d);
+    d.firstChild.onclick = () => startTut(k, false);
+  }
+  if (!TUT_FRESH || tutLearned(k) || tutWait) return;
+  tutWait = setTimeout(() => {
+    tutWait = null;
+    if (PRACTICE || tutPage() !== k || tutLearned(k) || anyBusy() || pendingShare || joinMode) return;
+    startTut(k, true);
+  }, 700);
+}
+
+// ---------- ข้อมูลฝึก (หน้าตาเหมือนร้านจริง แต่ทุกอย่างเป็นตัวอย่าง) ----------
+var P_STAFF = ['สมใจ', 'มานะ', 'ชูใจ'].map(n => n + ' (ตัวอย่าง)');
+function practiceData() {
+  const s = JSON.parse(JSON.stringify(REAL.S)), t = nowMs(), money = !s.noMoney && s.me.money !== false;
+  s.today = { status: '', in: '', out: '', early: '', rounds: 0, late: 0, fine: 0 };
+  s.day = Object.assign({}, s.day, { closedDay: false, holiday: '', works: true });
+  s.staying = P_STAFF.slice(0, 2); s.stayingOther = []; s.closed = null;
+  s.swaps = []; s.myLeaves = []; s.claims = [];
+  s.cal = (s.cal || []).map(c => Object.assign({}, c, { my: [], came: false, absent: false }));
+  const ago = m => hhmm(t - m * 60000), when = m => new Date(t - m * 86400000).toISOString().slice(0, 10) + ' 10:2' + m;
+  const day = s.day.key || '';
+  const shifts = (s.shift && s.shift.list) || [];
+  const mon = new Date(t); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
+  const days = [0, 1, 2, 3, 4, 5, 6].map(i => { const d = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + i);
+    const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    return { k, dow: d.getDay(), label: `${DOW[d.getDay()]}. ${d.getDate()}`, off: false }; });
+  const sn = shifts.map(x => x.name);
+  return {
+    S: s,
+    my: money
+      ? `📊 ${s.me.name} · งวดนี้ (ตัวอย่าง)\n  ค่าแรง 10 วัน  →  +4,000\n  OT 3 รอบ  →  +150\n  สาย 1 ครั้ง  →  -20\n  รวม  →  4,130\n※ ตัวเลขในโหมดฝึกเป็นตัวอย่าง`
+      : `📊 ${s.me.name} · งวดนี้ (ตัวอย่าง)\nมาทำงาน 10 วัน\nOT 3 รอบ\nสาย 1 ครั้ง\n※ ตัวเลขในโหมดฝึกเป็นตัวอย่าง`,
+    audit: [{ day: 'เมื่อวาน', at: when(1), editor: 'ผู้จัดการ (ตัวอย่าง)', owner: P_STAFF[1], what: 'เวลาเข้า', from: '09:20', to: '09:00', reason: 'ลืมกด มาตรงเวลา', self: false }],
+    today: { ok: true, key: day, label: 'วันนี้ (ตัวอย่าง)', closed: null, locked: false, weekly: false, holiday: '', claims: [], foodOn: false, totalOt: 0,
+      rows: [{ name: P_STAFF[0], status: ST_WORK, in: ago(50), out: '', late: 12, fine: money ? 60 : 0, ot: true, money: 0, rounds: 0 },
+             { name: P_STAFF[1], status: ST_WORK, in: ago(70), out: '', late: 0, fine: 0, ot: true, money: 0, rounds: 0 },
+             { name: P_STAFF[2], status: 'ยังไม่มา', in: '', out: '', late: 0, fine: 0, ot: true, money: 0, rounds: 0 }] },
+    leaves: { ok: true, todo: 2, items: [
+      { id: 'PL1', name: P_STAFF[0], type: 'ลากิจ', day: 'ศ. หน้า', mode: 'ลาล่วงหน้า', units: 1, todo: true, status: 'อนุมัติ', back: false, by: '' },
+      { id: 'PL2', name: P_STAFF[1], type: 'ลาป่วย', day: 'เมื่อวาน', mode: 'ลาย้อนหลัง', units: 0, todo: true, status: 'อนุมัติ', back: true, by: '' }] },
+    shift: { ok: true, week: days[0].k, label: 'สัปดาห์นี้ (ตัวอย่าง)', days, shifts, anySaved: true, prev: days[0].k, next: days[0].k,
+      rows: P_STAFF.map((n, i) => ({ name: n, def: sn[i % (sn.length || 1)] || '', saved: true, cells: days.map((d, j) => sn.length ? sn[(i + j) % sn.length] : '') })) },
+    n: 0
+  };
+}
+/** ทุกคำขอระหว่างฝึก มาที่นี่แทนเซิร์ฟเวอร์ (ไม่มีอะไรออกจากเครื่อง) */
+function practiceApi(action, b) {
+  const P = PRACTICE, s = P.S, now = nowMs(), at = hhmm(now), st = () => Object.assign(JSON.parse(JSON.stringify(s)), { now: nowMs(), _p: 1 });
+  const res = x => new Promise(r => setTimeout(() => r(JSON.parse(JSON.stringify(x))), 250));
+  b = b || {};
+  if (action === 'state') return res(Object.assign(st(), { ok: true }));
+  if (action === 'my') return res({ ok: true, text: P.my });
+  if (action === 'audit') return res({ ok: true, label: 'งวดนี้ (ตัวอย่าง)', items: P.audit });
+  if (action === 'bossToday') return res(P.today);
+  if (action === 'bossLeaves') return res(P.leaves);
+  if (action === 'shiftWeek') return res(P.shift);
+  if (action === 'checkin') {
+    s.today = { status: ST_WORK, in: at, out: '', early: '', rounds: 0, late: 0, fine: 0 };
+    if (s.staying.indexOf(s.me.name) < 0) s.staying.push(s.me.name);
+    return res({ ok: true, text: `✅ (ฝึก) เข้างาน ${at} น.`, state: st() });
+  }
+  if (action === 'checkout' || action === 'early') {
+    s.today.out = at; if (action === 'early') s.today.early = at;
+    s.today.rounds = action === 'early' || !s.ot ? 0 : Math.max(0, otView(now).rounds);
+    s.staying = s.staying.filter(n => n !== s.me.name);
+    return res({ ok: true, text: `👋 (ฝึก) เลิกงาน ${at} น.`, state: st() });
+  }
+  if (action === 'leave') {
+    (b.dates || []).forEach(k => {
+      const c = (s.cal || []).find(x => x.k === k) || {};
+      const units = b.type === 'พักร้อน' || b.type === 'ขอเข้าสาย' ? 0 : b.type === 'ลาป่วย' ? (c.sick || 0) : (c.kij || 0);
+      const l = { id: 'P' + (++P.n), type: b.type, date: k, units, status: 'อนุมัติ', checked: false };
+      s.myLeaves.push(l);
+      if (c.k) c.my = (c.my || []).concat([{ type: b.type, status: 'อนุมัติ' }]);
+    });
+    return res({ ok: true, text: `📝 (ฝึก) ส่ง${b.type} ${(b.dates || []).length} วันแล้ว`, state: st() });
+  }
+  if (action === 'cancelLeave') {
+    s.myLeaves = s.myLeaves.filter(l => l.id !== b.id);
+    return res({ ok: true, text: '(ฝึก) ยกเลิกใบลาแล้ว', state: st() });
+  }
+  if (action === 'manage') {
+    const x = P.today.rows.find(r => r.name === b.name);
+    if (x && (b.kind === 'editIn' || b.kind === 'editOut')) {
+      const f = b.kind === 'editIn' ? 'in' : 'out', old = x[f] || '–';
+      x[f] = b.time || x[f];
+      if (f === 'in') { x.late = 0; x.fine = 0; }
+      P.audit.unshift({ day: 'วันนี้', at: new Date(now).toISOString().slice(0, 10) + ' ' + at, editor: s.me.name, owner: x.name,
+        what: f === 'in' ? 'เวลาเข้า' : 'เวลาออก', from: old, to: x[f], reason: b.reason || '', self: false });
+    }
+    return res({ ok: true, text: '✅ (ฝึก) บันทึกการแก้แล้ว', state: st() });
+  }
+  if (action === 'decide') {
+    const x = P.leaves.items.find(i => i.id === b.id);
+    if (x) { if (x.todo) P.leaves.todo = Math.max(0, P.leaves.todo - 1); x.todo = false; x.by = s.me.name; if (b.decision === 'ปฏิเสธ') x.status = 'ปฏิเสธ'; }
+    return res({ ok: true, text: '✅ (ฝึก) บันทึกแล้ว', state: st() });
+  }
+  if (action === 'tutDone') return res({ ok: true });
+  return res({ ok: true, text: '✅ (ฝึก) บันทึกแล้ว · ของจริงไม่เปลี่ยน', state: st() });
+}
+
+// ---------- เริ่ม / จบ ----------
+function startTut(k, auto) {
+  if (PRACTICE || !LESSONS[k] || !S) return;
+  clearTimeout(tutWait); tutWait = null;
+  TUT_GEN++;
+  REAL = { S, tab, bossTab, bossCache, myText, auditData, auditPeriod, leaveSel: leaveSel.slice(), leaveType, bossOpen, mgReason, bossDate, shiftSel, pendingShare, scroll: window.scrollY };
+  PRACTICE = practiceData();
+  TUT_AUTO = !!auto;
+  S = JSON.parse(JSON.stringify(PRACTICE.S));
+  bossCache = {}; myText = ''; auditData = null; auditPeriod = 0; leaveSel = []; leaveType = 'ลากิจ';
+  bossOpen = ''; mgReason = ''; bossDate = ''; shiftSel = ''; pendingShare = ''; armed = ''; moreOpen = '';
+  TUT.k = k;
+  document.getElementById('tut').hidden = false;
+  document.getElementById('tskip').textContent = auto ? 'ข้ามบทสอน' : 'ออกจากฝึก';
+  render(); window.scrollTo(0, 0);
+  if (tab === 'my') loadMy(); else if (tab === 'audit') loadAudit(); else if (tab === 'boss') loadBoss();
+  tutStep(0);
+  clearInterval(TUT.tick); TUT.tick = setInterval(tutPlace, 200);
+}
+function endTut(done) {
+  if (!PRACTICE) return;
+  const L = LESSONS[TUT.k];
+  clearInterval(TUT.tick); clearTimeout(TUT.deb);
+  PRACTICE = null; TUT_GEN++;
+  const R = REAL; REAL = null;
+  S = R.S; tab = R.tab; bossTab = R.bossTab; bossCache = R.bossCache; myText = R.myText; auditData = R.auditData; auditPeriod = R.auditPeriod;
+  leaveSel = R.leaveSel; leaveType = R.leaveType; bossOpen = R.bossOpen; mgReason = R.mgReason; bossDate = R.bossDate; shiftSel = R.shiftSel;
+  pendingShare = R.pendingShare; armed = ''; moreOpen = '';
+  document.getElementById('tut').hidden = true;
+  tutMark(done ? L.keys : [TUT.k]);   // ข้าม = หน้านี้ไม่สอนเองอีก (กด 🎓 ฝึกได้เสมอ)
+  render(); window.scrollTo(0, R.scroll || 0);
+  if (tab === 'my') loadMy(); else if (tab === 'audit') loadAudit(); else if (tab === 'boss') loadBoss();
+  refresh();
+  if (done) toast((TUT_AUTO ? 'เรียนหน้านี้ครบแล้วน้า~ ใช้งานได้เลย' : 'ฝึกเสร็จแล้วน้า~') + '\nของจริงไม่มีอะไรเปลี่ยน', 'ok', 4000);
+  TUT_AUTO = false;
+}
+var tutCur = () => (PRACTICE ? LESSONS[TUT.k].steps[TUT.i] : null);
+var tutEl = (st, sel) => { const q = sel || (st && st.sel); if (!q) return null; const e = document.querySelector(q); return e && e.getClientRects().length ? e : null; };
+function tutStep(i) {
+  const steps = LESSONS[TUT.k].steps, st = steps[i];
+  if (!st) { endTut(true); return; }
+  TUT.i = i; TUT.scrolled = false; TUT.miss = 0; TUT.go = false; clearTimeout(TUT.deb);
+  const val = v => typeof v === 'function' ? v() : v;
+  document.getElementById('tcoach').innerHTML = `${nongSvg(st.mood || 'happy', 72)}<div class="tbub"><div class="tsteps">${steps.map((x, j) => `<i class="${j <= i ? 'on' : ''}"></i>`).join('')}</div>
+    ${esc(val(st.say))}${st.sub ? `<small>${esc(val(st.sub))}</small>` : ''}${st.next ? `<button type="button" class="tnx" id="tnx">${esc(st.next)}</button>` : ''}</div>`;
+  const nx = document.getElementById('tnx');
+  if (nx) nx.onclick = tutNext;
+  tutPlace();
+}
+function tutNext() { if (TUT.go) return; TUT.go = true; tutStep(TUT.i + 1); }
+// วางกรอบส่องไฟ / มือชี้ / กล่องคำพูด ตามตำแหน่งปุ่มบนจอ (ปุ่มเลื่อนหรือวาดใหม่ก็ตามไป)
+function tutPlace() {
+  const st = tutCur(); if (!st) return;
+  const el = tutEl(st);
+  if (st.sel && !el && st.opt && ++TUT.miss > 8) { tutNext(); return; }
+  if (el && !TUT.scrolled) { el.scrollIntoView({ block: 'center' }); TUT.scrolled = true; }
+  const $ = id => document.getElementById(id);
+  const W = innerWidth, H = window.visualViewport ? visualViewport.height : innerHeight, pad = 6;
+  const r = el ? el.getBoundingClientRect() : null, live = !!(el && (st.tap || st.type));
+  const hole = $('thole'), hand = $('thand'), coach = $('tcoach'), tb = document.querySelectorAll('#tut .tb');
+  const box = (e, x, y, w, h) => Object.assign(e.style, { left: x + 'px', top: y + 'px', width: Math.max(0, w) + 'px', height: Math.max(0, h) + 'px' });
+  if (r) { box(hole, r.left - pad, r.top - pad, r.width + pad * 2, r.height + pad * 2); hole.classList.add('on'); }
+  else { box(hole, W / 2, H / 2, 0, 0); hole.classList.remove('on'); }
+  if (live) {
+    const t = r.top - pad, b = r.bottom + pad, l = r.left - pad, rr = r.right + pad;
+    box(tb[0], 0, 0, W, t); box(tb[1], 0, b, W, H * 2); box(tb[2], 0, t, l, b - t); box(tb[3], rr, t, W, b - t);
+  } else { box(tb[0], 0, 0, W, H * 2); [1, 2, 3].forEach(k => box(tb[k], 0, 0, 0, 0)); }
+  const hr = st.hit ? (tutEl(null, (st.sel || '') + ' ' + st.hit) || tutEl(null, st.hit)) : null, aim = (hr || el);
+  hand.hidden = !(live && st.tap);
+  if (!hand.hidden) { const a = aim.getBoundingClientRect(); hand.style.left = (a.left + a.width / 2 - 12) + 'px'; hand.style.top = (a.bottom - 6) + 'px'; }
+  const ch = coach.offsetHeight || 160;
+  let top;
+  if (!r) top = Math.max(60, (H - ch) / 2);
+  else if (r.top + r.height / 2 < H / 2) top = Math.min(H - ch - 8, r.bottom + pad + (hand.hidden ? 12 : 52));
+  else top = Math.max(56, r.top - pad - 12 - ch);
+  coach.style.top = top + 'px';
+}
+document.addEventListener('click', e => {
+  if (!PRACTICE) return;
+  if (e.target.closest && e.target.closest('#tut .tb')) { const b = document.querySelector('#tcoach .tbub'); if (b) { b.classList.remove('twig'); void b.offsetWidth; b.classList.add('twig'); } return; }
+  const st = tutCur(), el = tutEl(st);
+  if (!st || !st.tap || !el || TUT.go) return;
+  const tgt = st.hit ? e.target.closest && e.target.closest(st.hit) : el.contains(e.target);
+  if (tgt && el.contains(e.target)) { TUT.go = true; const i = TUT.i; setTimeout(() => { if (PRACTICE && TUT.i === i) tutStep(i + 1); }, 450); }
+}, true);
+document.addEventListener('input', e => {
+  const st = tutCur(), el = tutEl(st);
+  if (!st || !st.type || !el || !el.contains(e.target)) return;
+  clearTimeout(TUT.deb);
+  if (String(e.target.value).trim() === '') return;
+  const i = TUT.i;
+  TUT.deb = setTimeout(() => {   // หยุดพิมพ์ครู่หนึ่ง = พิมพ์เสร็จ → ปิดคีย์บอร์ด แล้วไปขั้นต่อไป
+    if (!PRACTICE || TUT.i !== i) return;
+    const a = document.activeElement; if (a && a.blur) a.blur();
+    TUT.go = true; setTimeout(() => { if (PRACTICE && TUT.i === i) tutStep(i + 1); }, 450);
+  }, 1400);
+}, true);
+addEventListener('resize', () => { if (PRACTICE) tutPlace(); });
 </script>
 </body>
 </html>
