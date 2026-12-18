@@ -347,7 +347,7 @@ const MON = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','ม�
 const MON_FULL = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 
 let S = null;            // สถานะล่าสุดจากเซิร์ฟเวอร์
-const APP_V = '2026-12-18a';
+const APP_V = '2026-12-18b';
 const KS = ':' + String(API_URL).slice(-24);   // ต่อท้ายคีย์ localStorage ทุกตัว กันชนกับระบบอื่นที่ใช้โดเมน github.io เดียวกัน
 const LK = 'kp.liff:' + String(API_URL).slice(-24);   // คีย์จำ LIFF ID แยกตามระบบ   // รุ่นหน้าแอป — ขึ้นท้ายจอ ไว้เช็คว่าอัปไฟล์ใหม่ขึ้น GitHub แล้วจริง (แก้ทุกครั้งที่ปล่อยรุ่นใหม่)
 /** ป้ายท้ายจอ: รุ่นหน้าแอป + เปิดจากที่ไหน (กลุ่ม = กดเข้างานแล้วแจ้งกลุ่มเองได้) */
@@ -513,7 +513,7 @@ function fatal(msg) {
 
 // ---------- คุยกับเซิร์ฟเวอร์ ----------
 async function api(action, extra) {
-  if (PRACTICE) return practiceApi(action, extra);      // 🎓 โหมดฝึก: ไม่ส่งอะไรออกจากเครื่อง
+  if (PRACTICE && !TUT_READ[action]) return practiceApi(action, extra);   // 🎓 โหมดฝึก: งานเขียนทุกอย่างไม่ออกจากเครื่อง
   await ready;                                         // กดก่อน LINE พร้อม → รอ token (เวลาที่แตะอยู่ใน extra แล้ว)
   const body = JSON.stringify(Object.assign({ action, idToken, shop: SHOP }, extra || {}));
   const res = await fetch(API_URL + '?api=1', { method: 'POST', body });   // text/plain → ไม่ต้อง preflight
@@ -2427,6 +2427,7 @@ function renderAdmShop(app) {
 // เปิดหน้าไหนครั้งแรก → น้องพร้อมสอนหน้านั้นเอง (กด "ข้ามบทสอน" ได้) · งานที่ต้องไปต่ออีกหน้า สอนต่อกันไปเลย
 // จำว่าเรียนแล้วตามบัญชี LINE ที่เซิร์ฟเวอร์ (เปลี่ยนมือถือก็ไม่สอนซ้ำ) + จำในเครื่องสำรองไว้
 var PRACTICE = null, REAL = null, TUT_AUTO = false, TUT_FRESH = false, tutWait = null, TUT_GEN = 0;
+var TUT_READ = { ownerSettings: 1, payPreview: 1, photo: 1 };   // ฝึกหน้าตั้งค่า: อ่านค่าจริงมาโชว์อย่างเดียว
 var TUT = { k: '', i: 0, tick: 0, deb: 0, scrolled: false, miss: 0, go: false };
 var T_IN = 'นี่เป็นการฝึก กดผิดก็ไม่เป็นไร ของจริงไม่ถูกบันทึก';
 var T_END = 'อยากฝึกอีกรอบ แตะปุ่ม 🎓 ท้ายหน้าได้ตลอดน้า';
@@ -2481,6 +2482,17 @@ var LESSONS = {
     { sel: '#app [data-ok]', tap: 1, mood: 'wink', say: 'ใบนี้ถูกต้อง แตะ "✔️ ถูกต้อง"' },
     { sel: '#app [data-no]', opt: 1, mood: 'sweat', say: 'ถ้าไม่ถูก แตะ "ไม่อนุมัติ"', sub: 'ต้องแตะ 2 ครั้ง กันกดพลาด', next: 'เข้าใจแล้ว' },
     END('เย้~ ติ๊กใบลาเป็นแล้ว!')] },
+  'boss.set': { title: 'ตั้งค่าร้าน', keys: ['boss.set'], ok: () => !!(S.me.boss && S.me.owner), steps: [
+    { say: 'หน้านี้ตั้งค่าร้าน เฉพาะเจ้าของเห็นน้า', sub: 'นี่เป็นการฝึก แตะบันทึกในโหมดฝึก ค่าจริงไม่เปลี่ยน', next: 'เริ่มเลย' },
+    { sel: '#app .card', mood: 'happy', say: 'ลิงก์และรหัสร้าน ส่งลิงก์นี้ในกลุ่มไลน์ร้าน', sub: 'พนักงานแตะลิงก์แล้วเลือกชื่อตัวเอง · แตะ "ก๊อป" เพื่อคัดลอก', next: 'เข้าใจแล้ว' },
+    { sel: '#w0', type: 1, mood: 'search', say: 'ค่าแรงต่อวันของแต่ละคน แก้ตัวเลขในช่องนี้', sub: 'ลองพิมพ์ตัวเลขดู' },
+    { sel: '#app [data-wage="0"]', tap: 1, mood: 'wink', say: 'แล้วแตะ "บันทึก" ที่แถวเดียวกัน' },
+    { sel: '#app [data-role]', opt: 1, mood: 'search', say: '"ตั้งเป็นผู้จัดการ" = ให้คนนั้นแก้เวลาและติ๊กใบลาได้', sub: 'แตะอีกครั้งเพื่อถอดได้', next: 'เข้าใจแล้ว' },
+    { sel: '#brAdd', opt: 1, mood: 'happy', say: 'มีหลายสาขา แตะ "เพิ่มสาขา" แล้วตั้งตำแหน่งของสาขานั้น', next: 'เข้าใจแล้ว' },
+    { sel: '#app [data-more="set"]', tap: 1, mood: 'wink', say: 'รอบจ่าย กะ และตั้งค่าอื่นๆ อยู่ในปุ่มนี้ แตะเลย' },
+    { sel: '#newCode', opt: 1, mood: 'search', say: 'รหัสร้าน ใช้ตอนพนักงานใหม่ลงทะเบียน เปลี่ยนได้ที่นี่', sub: 'เปลี่ยนแล้วบอกรหัสใหม่ให้คนที่ยังไม่ลงทะเบียน', next: 'เข้าใจแล้ว' },
+    { sel: '#app [data-yn], #app [data-set]', opt: 1, mood: 'happy', say: 'สวิตช์อื่นๆ อยู่ตรงนี้ แต่ละข้อมีคำอธิบายใต้ชื่อ', sub: 'ไม่แน่ใจข้อไหน ถามโคตรพร้อมก่อนเปลี่ยนน้า', next: 'เข้าใจแล้ว' },
+    END('เย้~ รู้จักหน้าตั้งค่าแล้ว!')] },
   'boss.shift': { title: 'จัดตารางกะ', keys: ['boss.shift'], ok: () => !!(S.me.boss && S.shift), steps: [
     { say: 'หน้านี้จัดตารางกะของทุกคนน้า', sub: T_IN, next: 'เริ่มเลย' },
     { sel: '#app button[data-sc]', tap: 1, mood: 'wink', say: 'แตะช่องเพื่อเปลี่ยนกะ', sub: 'แตะอีก = กะถัดไป · บันทึกให้เองทันที' },
