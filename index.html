@@ -142,16 +142,6 @@
     display: none; padding: 16px 18px; border-radius: 20px; background: var(--ink); color: #fff; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
   #toast.ok { background: #14532d; } #toast.bad { background: #7f1d1d; } #toast.warn { background: #78350f; }
   #toast pre { font-size: 17px; line-height: 1.6; }
-  /* A1: จอยืนยันหลังกดเข้างาน/เลิกงาน — ต้องแตะปิดเอง ไม่หายไปก่อนคนกดทันเห็น */
-  #done { position: fixed; inset: 0; z-index: 250; background: rgba(33,20,13,.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
-  #done[hidden] { display: none; }
-  #done .box { background: #fff; border-radius: 26px; padding: 22px 20px; width: 100%; max-width: 460px; text-align: center; border: 4px solid var(--ok); max-height: 92vh; overflow: auto; }
-  #done.bad .box { border-color: var(--bad); }
-  #done .big { font-size: 72px; line-height: 1.1; }
-  #done h2 { font-family: var(--display); margin: 6px 0 10px; font-size: 26px; }
-  #done.ok h2 { color: var(--ok); } #done.bad h2 { color: var(--bad); }
-  #done pre { text-align: left; background: var(--brand-50); border-radius: 16px; padding: 10px 14px; }
-  #done .btn { margin: 14px 0 0; }
   .cal button i { display: block; font-style: normal; font-size: 12px; font-weight: 600; color: var(--muted); line-height: 1; }
   .cal button.on i { color: #fff; }
   .cal button.pend { background: var(--warn-soft); box-shadow: inset 0 0 0 2px #f0c64a; }
@@ -344,7 +334,6 @@
 <main id="app"><div class="loading"><div class="bowl"></div><div class="shadow"></div><div class="msg">น้องพร้อมวิ่งมาแล้วน้า~</div><div class="dots"><span></span><span></span><span></span></div></div><div class="skel s2"></div><div class="skel"></div><div class="skel s3"></div></main>
 <nav class="tabs" id="tabs" hidden></nav>
 <div id="toast"></div>
-<div id="done" hidden></div>
 <div id="tut" hidden><div class="tb"></div><div class="tb"></div><div class="tb"></div><div class="tb"></div><div id="thole"></div><div id="thand">👆</div>
   <div id="tbadge">🎓 โหมดฝึก · ของจริงไม่ถูกบันทึก</div><button id="tskip" type="button" onclick="endTut(false)">ข้ามบทสอน</button><div id="tcoach"></div></div>
 
@@ -366,11 +355,34 @@ const APP_V = '2026-12-18e';
 const KS = ':' + String(API_URL).slice(-24);   // ต่อท้ายคีย์ localStorage ทุกตัว กันชนกับระบบอื่นที่ใช้โดเมน github.io เดียวกัน
 const LK = 'kp.liff:' + String(API_URL).slice(-24);   // คีย์จำ LIFF ID แยกตามระบบ   // รุ่นหน้าแอป — ขึ้นท้ายจอ ไว้เช็คว่าอัปไฟล์ใหม่ขึ้น GitHub แล้วจริง (แก้ทุกครั้งที่ปล่อยรุ่นใหม่)
 /** ป้ายท้ายจอ: รุ่นหน้าแอป + เปิดจากที่ไหน (กลุ่ม = กดเข้างานแล้วแจ้งกลุ่มเองได้) */
+// ---------- วัดความเร็ว: แตะป้ายรุ่นท้ายจอ 5 ครั้ง → ดูเวลาที่แต่ละคำขอใช้ (ไว้หาว่าช้าตรงไหน · ไม่ส่งข้อมูลไปไหน) ----------
+const SPEED = []; let speedTaps = 0, speedTapAt = 0;
+function speedLog(action, total, server) {
+  SPEED.push({ a: action, t: total, s: +server || 0, at: new Date().toLocaleTimeString('th-TH', { hour12: false }) });
+  if (SPEED.length > 30) SPEED.shift();
+}
+document.addEventListener('click', e => {
+  if (!(e.target.closest && e.target.closest('#vTap'))) return;
+  const n = Date.now(); speedTaps = n - speedTapAt < 4000 ? speedTaps + 1 : 1; speedTapAt = n;
+  if (speedTaps >= 5) { speedTaps = 0; speedShow(); }
+});
+function speedShow() {
+  const old = document.getElementById('speedSheet'); if (old) old.remove();
+  const rows = SPEED.slice().reverse().map(r => `<tr><td>${r.at}</td><td>${esc(r.a)}</td><td style="text-align:right">${(r.t / 1000).toFixed(1)}</td><td style="text-align:right">${r.s ? (r.s / 1000).toFixed(1) : '-'}</td></tr>`).join('');
+  const avg = SPEED.length ? (SPEED.reduce((x, r) => x + r.t, 0) / SPEED.length / 1000).toFixed(1) : '-';
+  const d = document.createElement('div'); d.id = 'speedSheet'; d.className = 'bindsh';
+  d.innerHTML = `<div class="bindcard" style="text-align:left"><h2 style="margin:0 0 6px">⏱ ความเร็วของแอป</h2>
+    <div class="muted" style="font-size:14px">รุ่น ${APP_V} · เฉลี่ย ${avg} วินาที/คำขอ<br>"รวม" = เวลาตั้งแต่กดจนข้อมูลมา · "เซิร์ฟเวอร์" = เวลาที่ฝั่งเซิร์ฟเวอร์ใช้ (ที่เหลือคือเครือข่าย)</div>
+    <table style="width:100%;font-size:14px;margin:8px 0;border-collapse:collapse"><tr><th style="text-align:left">เวลา</th><th style="text-align:left">คำขอ</th><th style="text-align:right">รวม(วิ)</th><th style="text-align:right">เซิร์ฟเวอร์(วิ)</th></tr>${rows || '<tr><td colspan="4">ยังไม่มีข้อมูล ลองกดเปลี่ยนหน้าก่อน แล้วเปิดใหม่</td></tr>'}</table>
+    <button class="btn" id="speedX">ปิด</button></div>`;
+  document.body.appendChild(d);
+  document.getElementById('speedX').onclick = () => d.remove();
+}
 function appFoot() {
   let t = '';
   try { t = (liff.getContext() || {}).type || ''; } catch (e) {}
   const where = { group: 'กลุ่ม ✓', room: 'กลุ่ม ✓', utou: 'แชทส่วนตัว', external: 'นอกไลน์', none: 'นอกไลน์' }[t] || (t || 'ไม่ทราบ');
-  return `<div class="muted center" style="font-size:12px;margin-top:16px">หน้าแอป ${APP_V} · 📡 เปิดจาก: ${esc(where)}${liffOdd() ? ' · ⚠️ LIFF ไม่ตรง' : ''}</div>`;
+  return `<div class="muted center" style="font-size:12px;margin-top:16px"><span id="vTap">หน้าแอป ${APP_V}</span> · 📡 เปิดจาก: ${esc(where)}${liffOdd() ? ' · ⚠️ LIFF ไม่ตรง' : ''}</div>`;
 }
 /** LIFF ที่เปิดอยู่จริง ≠ LIFF ที่ใช้ init → ส่งเข้ากลุ่มไม่ได้ (INVALID_ARGUMENT) · คืน '' ถ้าตรงกัน */
 function liffOdd() {
@@ -532,8 +544,10 @@ async function api(action, extra) {
   if (PRACTICE && !TUT_READ[action]) return practiceApi(action, extra);   // 🎓 โหมดฝึก: งานเขียนทุกอย่างไม่ออกจากเครื่อง
   await ready;                                         // กดก่อน LINE พร้อม → รอ token (เวลาที่แตะอยู่ใน extra แล้ว)
   const body = JSON.stringify(Object.assign({ action, idToken, shop: SHOP }, extra || {}));
+  const t0 = performance.now();
   const res = await fetch(API_URL + '?api=1', { method: 'POST', body });   // text/plain → ไม่ต้อง preflight
   const j = await res.json();
+  speedLog(action, Math.round(performance.now() - t0), j && j.ms);
   if (j && j.auth) {
     if (!sessionStorage.getItem('reauth')) { sessionStorage.setItem('reauth', '1'); location.reload(); }
     throw new Error(j.error || 'ยืนยันตัวตนไม่ผ่าน');
@@ -591,26 +605,22 @@ async function act(action, extra, optimistic) {
   const before = S ? JSON.parse(JSON.stringify(S)) : null;
   if (optimistic && S) { optimistic(S); render(); }
   let res = null, lastErr = null;
-  const t0 = Date.now();
   for (let i = 0; i < 3 && !res; i++) {
     try { res = await api(action, Object.assign({ rid }, extra || {})); }
     catch (e) { lastErr = e; await sleep(1000 * (i + 1) * (i + 1)); }
   }
-  const apiMs = Date.now() - t0;
   busy[action] = false;
   if (unmark) unmark();
   if (!res) {
     if (before) S = before;
     render();
-    const msg = '📶 ' + nong('offline') + '\nกดปุ่มเดิมอีกครั้งได้เลย ระบบจะไม่บันทึกซ้ำ\n(' + (lastErr ? lastErr.message : '') + ')';
-    if (!showDone(action, { ok: false, text: msg }, apiMs)) toast(msg, 'bad', 9000);
+    toast('📶 ' + nong('offline') + '\nกดปุ่มเดิมอีกครั้งได้เลย ระบบจะไม่บันทึกซ้ำ\n(' + (lastErr ? lastErr.message : '') + ')', 'bad', 9000);
     return null;
   }
   clearPending(action);
   if (res.ok && action !== 'setSetting' && action !== 'setRole') moreOpen = '';
   if (res.state && res.state.ok) setState(res.state); else render();
-  if ((res.text || res.error) && showDone(action, res, apiMs)) { /* จอยืนยันเต็มจอแทน toast */ }
-  else if (res.text) toast(res.text + '\n' + (res.ok ? nong('ok') : nong('error')), res.ok ? 'ok' : 'bad', res.ok ? 6000 : 9000);
+  if (res.text) toast(res.text + '\n' + (res.ok ? nong('ok') : nong('error')), res.ok ? 'ok' : 'bad', res.ok ? 6000 : 9000);
   else if (res.error) toast(res.error, 'bad', 9000);
   if (res.ok && res.share) shareToGroup(res.share, res.shareCard);
   return res;
@@ -853,11 +863,21 @@ function render() {
     tab = b.dataset.tab; armed = ''; render();
     if (tab === 'my') loadMy(); if (tab === 'boss') loadBoss(); if (tab === 'audit') loadAudit();
   });
-  if (tab === 'time') renderTime();
+  if (S.maint && !S.me.boss && (tab === 'time' || tab === 'leave')) renderMaint();
+  else if (tab === 'time') renderTime();
   else if (tab === 'leave') renderLeave();
   else if (tab === 'my') renderMy();
   else if (tab === 'audit') renderAudit();
   else if (tab === 'boss') renderBoss();
+}
+
+// ---------- ปิดปรับปรุงชั่วคราว: พนักงานเห็นหน้านี้แทนหน้าลงเวลา/ขอลา ----------
+function renderMaint() {
+  const app = document.getElementById('app');
+  app.innerHTML = `<div class="card hero"><div class="hm">${nongSvg('happy', 110)}</div>
+      <h2 style="margin:6px 0 0">ปิดปรับปรุงชั่วคราว</h2>
+      <div class="muted" style="margin-top:8px;font-size:17px;line-height:1.5">${esc(S.maint.text)}</div></div>
+    <div class="card"><div class="muted" style="font-size:16px;line-height:1.5">ลงทะเบียนไว้เรียบร้อยแล้ว ไม่ต้องทำอะไรเพิ่ม<br>ดูยอดของตัวเองได้ที่แท็บ "ของฉัน"</div></div>`;
 }
 
 // ---------- ลงทะเบียน: เลือกชื่อที่ผู้จัดการ/แอดมินเพิ่มไว้ + รหัส 4 ตัว (ไม่ต้องสมัคร) ----------
@@ -996,6 +1016,7 @@ function renderTime() {
   const v = otView(t);
   const lateLine = checkedIn && (d.late || d.fine) ? `<div class="note warn">สาย ${d.late} นาที${S.noMoney ? '' : ` · หัก ${baht(d.fine)} บาท`}</div>` : '';
   let html = '';
+  if (S.maint && S.me.boss) html += '<div class="note warn" style="margin:0 0 10px">🛠 ร้านนี้ปิดปรับปรุงอยู่ · พนักงานลงเวลา/ลาไม่ได้ (เจ้าของและผู้จัดการใช้ได้ตามปกติ)</div>';
 
   if (pendingShare) {
     html += `<div class="card"><div class="note warn" style="margin-top:0">📣 ยังไม่ได้แจ้งในกลุ่ม<br><span style="font-size:15px">${esc(pendingShare.split('\n')[0])}</span></div>
@@ -1006,10 +1027,7 @@ function renderTime() {
   }
 
   // 1) สถานะ
-  // A1: หาตำแหน่งเสร็จแล้ว (LAST_PERF มีค่า) = กำลังส่งบันทึก · ยังไม่ขึ้นว่าเข้างานจนกว่าเซิร์ฟเวอร์ตอบ
-  if (busy.checkin) html += LAST_PERF
-    ? hero(clock, 'กำลังบันทึกเข้างาน…', 'warn', '<div class="muted" style="margin-top:8px">อย่าเพิ่งปิดแอปนะ รอจอยืนยันก่อน</div>', 'search')
-    : hero(clock, 'กำลังหาตำแหน่ง…', 'warn', '<div class="muted" style="margin-top:8px">ถือมือถือนิ่งๆ สักครู่น้า~</div>', 'search');
+  if (busy.checkin) html += hero(clock, 'กำลังหาตำแหน่ง…', 'warn', '<div class="muted" style="margin-top:8px">ถือมือถือนิ่งๆ สักครู่น้า~</div>', 'search');
   else if (S.day.closedDay) html += hero('<div class="result">พักให้เต็มที่นะ</div>', S.day.holiday ? '🏮 วันนี้ร้านหยุด · ' + esc(S.day.holiday) : 'วันนี้ร้านหยุด', '', '', 'sleepy');
   else if (offStatus) html += hero(clock, 'บันทึกว่า ' + esc(d.status), 'bad', '<div class="muted" style="margin-top:8px">ถ้าผิด แจ้งผู้จัดการ</div>');
   else if (!checkedIn) html += hero(clock, S.day.works ? 'ยังไม่เข้างาน' : S.shift ? 'วันนี้หยุดตามตารางกะ' : 'วันนี้ไม่ใช่วันทำงานของคุณ', '', '', S.day.works ? undefined : 'sleepy');
@@ -1026,8 +1044,7 @@ function renderTime() {
   if (!S.day.closedDay && !offStatus) {
     if (!checkedIn && !busy.checkin) {
       html += `<button class="btn green" id="bIn">เข้างาน<small>${S.photo ? '📸 ถ่ายรูปก่อน แล้วบันทึกเลย' : 'กดตอนอยู่ที่ร้าน'}</small></button>`;
-      if (S.day.works) html += gpsLight();
-    } else if (checkedIn && !out && !busy.checkin) {
+    } else if (checkedIn && !out) {
       if (showOt && v.beforeStd) {
         // ก่อนเวลาปิดมาตรฐาน = กลับก่อน (ไม่ได้ OT ทั้งคืน)
         const lbl = armed === 'early' ? 'แตะอีกครั้ง ยืนยัน' : 'กลับก่อน';
@@ -1080,8 +1097,6 @@ function renderTime() {
   html += swapHtml(false);
   html += `<div class="center" style="margin-top:16px"><button class="small-btn ghost" id="bTest" ${busy.test ? 'disabled' : ''}>${busy.test ? 'กำลังส่ง…' : '🧪 ทดสอบส่งเข้ากลุ่ม'}</button></div>`;
   app.innerHTML = html + appFoot();
-  // A1: เห็นปุ่มเข้างาน (วันทำงาน) = เริ่มหาตำแหน่งรอไว้ · ไม่เห็นแล้ว = หยุด
-  if (document.getElementById('gpsLight') && !document.hidden) gpsWarm(); else if (!busy.checkin) gpsStop();
 
   const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
   on('bTest', testShare);
@@ -1155,65 +1170,6 @@ async function doClose(time) {
   return act('close', time ? { time } : {}, s => { s.closed = { hm: at, by: s.me.name }; });
 }
 
-// ---------- 📍 A1: เตรียมตำแหน่งล่วงหน้า + ไฟสถานะ GPS ----------
-// เริ่มหาตำแหน่งตั้งแต่เห็นปุ่มเข้างาน (ไม่ใช่ตอนกด) → กดแล้วบันทึกเลย · หยุดหาเมื่อเข้างานแล้ว/ออกจากหน้า/ปิดจอ (ประหยัดแบต)
-const GPS = { st: '', best: null, at: 0, id: null };   // st: '' | wait | ok | deny | none
-let LAST_PERF = null;                                   // เวลาที่ใช้หาตำแหน่งของการกดครั้งล่าสุด (โชว์ในจอยืนยัน)
-function gpsWarm() {
-  if (PRACTICE || GPS.id !== null || GPS.st === 'deny') return;
-  if (!navigator.geolocation) { GPS.st = 'none'; return; }
-  if (GPS.st !== 'ok') GPS.st = 'wait';
-  try {
-    GPS.id = navigator.geolocation.watchPosition(p => {
-      // เก็บค่าที่แม่นที่สุด แต่ถ้าค่าเดิมเก่าเกิน 15 วิ เอาค่าใหม่ (คนเดินเข้าร้านอยู่)
-      if (!GPS.best || p.coords.accuracy <= GPS.best.coords.accuracy || Date.now() - GPS.at > 15000) { GPS.best = p; GPS.at = Date.now(); }
-      GPS.st = 'ok'; gpsPaint();
-    }, err => {
-      if (err.code === 1) { GPS.st = 'deny'; gpsStop(); }
-      gpsPaint();
-    }, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
-  } catch (e) { GPS.st = 'none'; GPS.id = null; }
-}
-function gpsStop() {
-  if (GPS.id !== null) { try { navigator.geolocation.clearWatch(GPS.id); } catch (e) {} GPS.id = null; }
-}
-/** ตำแหน่งที่เพิ่งได้ (ไม่เกิน 20 วิ · คลาดไม่เกิน 50 ม. · รัศมีร้านขั้นต่ำ 100 ม.) → ใช้เข้างานได้ทันที */
-function gpsFresh() { const p = GPS.best; return p && Date.now() - GPS.at < 20000 && p.coords.accuracy <= 50 ? p : null; }
-function gpsLight() {
-  if (PRACTICE) return '';
-  const p = gpsFresh();
-  const m = GPS.st === 'deny' ? ['bad', '📍 LINE ยังไม่ได้รับอนุญาตให้ใช้ตำแหน่ง']
-          : GPS.st === 'none' ? ['bad', '📍 เครื่องนี้ใช้ GPS ไม่ได้ ใช้วิธีแชร์ตำแหน่งในแชทแทน']
-          : p ? ['ok', `📍 ตำแหน่งพร้อม · คลาด ±${Math.round(p.coords.accuracy)} ม.`]
-          : GPS.best ? ['warn', '📍 กำลังหาตำแหน่ง… สัญญาณยังอ่อน ลองออกไปที่โล่ง'] : ['warn', '📍 กำลังหาตำแหน่ง…'];
-  const help = GPS.st === 'deny' ? '<div class="muted" style="font-size:14px;margin-top:4px">เปิดที่ ตั้งค่ามือถือ › LINE › ตำแหน่ง › อนุญาต แล้วปิด-เปิดแอปนี้ใหม่</div>' : '';
-  return `<div class="center" id="gpsLight" style="margin:10px 0 0"><span class="status ${m[0]}" style="margin-top:0;font-size:15px">${esc(m[1])}</span>${help}</div>`;
-}
-function gpsPaint() { const el = document.getElementById('gpsLight'); if (el) el.outerHTML = gpsLight(); }
-document.addEventListener('visibilitychange', () => { if (document.hidden) gpsStop(); });
-
-// ---------- ✅ A1: จอยืนยันผลการกดเข้างาน/เลิกงาน (แตะปิดเอง · ไม่ใช้ alert) ----------
-const CONFIRM_ACT = { checkin: 'เข้างาน', checkout: 'เลิกงาน', early: 'กลับก่อน' };
-/** คืน true ถ้าแสดงจอยืนยันแล้ว (action ที่ไม่ใช่เข้า/เลิกงาน หรือโหมดฝึก → false ให้ใช้ toast แบบเดิม) */
-function showDone(action, res, ms) {
-  const el = document.getElementById('done');
-  if (!el || !CONFIRM_ACT[action] || PRACTICE) return false;
-  const ok = !!res.ok, txt = String(res.text || res.error || ''), already = ok && /ไปแล้ว/.test(txt);
-  const title = !ok ? `ยังไม่ได้บันทึก${CONFIRM_ACT[action]}` : already ? 'บันทึกไว้ก่อนแล้ว' : `บันทึก${CONFIRM_ACT[action]}แล้ว`;
-  const pf = LAST_PERF && action === 'checkin' ? LAST_PERF : null;
-  const perf = [pf ? `หาตำแหน่ง ${(pf.gps / 1000).toFixed(1)} วิ${pf.warm ? ' (เตรียมไว้แล้ว)' : ''}` : '',
-                ms !== undefined ? `ส่งบันทึก ${(ms / 1000).toFixed(1)} วิ` : ''].filter(String).join(' · ');
-  el.className = ok ? 'ok' : 'bad';
-  el.innerHTML = `<div class="box" role="dialog" aria-live="assertive"><div class="big">${ok ? '✅' : '❌'}</div><h2>${esc(title)}</h2>
-    <pre>${esc(txt)}</pre>${ok || /กดปุ่มเดิม|กดใหม่/.test(txt) ? '' : '<div class="muted" style="margin-top:8px">กดปุ่มเดิมอีกครั้งได้เลย ระบบไม่บันทึกซ้ำ</div>'}
-    <button class="btn${ok ? ' green' : ''}" id="doneOk" type="button">${ok ? 'ตกลง' : 'ปิด แล้วลองใหม่'}</button>
-    ${perf ? `<div class="muted" style="font-size:12px;margin-top:8px">⏱ ${esc(perf)}</div>` : ''}</div>`;
-  el.hidden = false;
-  document.getElementById('doneOk').onclick = () => { el.hidden = true; };
-  LAST_PERF = null;
-  return true;
-}
-
 // ---------- เช็คอิน GPS ----------
 async function checkIn() {
   if (busy.checkin) return;
@@ -1229,21 +1185,10 @@ async function checkIn() {
     if (!photo) return;
   }
   busy.checkin = true; render();
-  let pos = gpsFresh();                      // A1: ตำแหน่งที่เตรียมไว้ตั้งแต่เปิดหน้า (ไม่เกิน 20 วิ คลาดไม่เกิน 50 ม.) → ไม่ต้องรอ
-  const g0 = Date.now(), warm = !!pos;
-  if (!pos) {
-    try { pos = await getBestPosition(); }
-    catch (e) {
-      busy.checkin = false; render();
-      if (/อนุญาต/.test(e.message)) GPS.st = 'deny';
-      if (!showDone('checkin', { ok: false, text: '❌ ' + e.message })) toast('❌ ' + e.message, 'bad', 9000);
-      return;
-    }
-  }
-  LAST_PERF = { gps: Date.now() - g0, warm };
-  if (GPS.st === 'deny' || GPS.st === 'none') GPS.st = '';   // ได้ตำแหน่งแล้ว = อนุญาตแล้ว
+  let pos;
+  try { pos = await getBestPosition(); }
+  catch (e) { busy.checkin = false; render(); return toast('❌ ' + e.message, 'bad', 9000); }
   busy.checkin = false;
-  gpsStop();
   const c = pos.coords;
   act('checkin', { lat: c.latitude, lng: c.longitude, acc: Math.round(c.accuracy), at: tap, photo: photo || undefined },
       s => { s.today = { status: ST_WORK, in: hhmm(tap), out: '', early: '', rounds: 0 }; });
@@ -2751,7 +2696,7 @@ function tutHook() {
   if (!TUT_FRESH || tutLearned(k) || tutWait) return;
   tutWait = setTimeout(() => {
     tutWait = null;
-    if (PRACTICE || tutPage() !== k || tutLearned(k) || anyBusy() || pendingShare || joinMode || document.getElementById('bindSheet')) return;
+    if (PRACTICE || tutPage() !== k || tutLearned(k) || anyBusy() || pendingShare || joinMode || (S && S.maint && S.me && !S.me.boss && (tab === 'time' || tab === 'leave')) || document.getElementById('bindSheet')) return;
     startTut(k, true);
   }, 700);
 }
@@ -2763,6 +2708,7 @@ function practiceData(L) {
   if (L && L.unreg) return { S: Object.assign(JSON.parse(JSON.stringify(REAL.S)), { registered: false, claim: null,
     names: P_STAFF.concat(['คุณ (ตัวอย่าง)']), free: P_STAFF.concat(['คุณ (ตัวอย่าง)']), owners: [] }), n: 0, unreg: true };
   const s = JSON.parse(JSON.stringify(REAL.S)), t = nowMs(), money = !s.noMoney && s.me.money !== false;
+  delete s.maint;   // โหมดฝึกไม่โดนหน้าปิดปรับปรุง
   s.today = { status: '', in: '', out: '', early: '', rounds: 0, late: 0, fine: 0 };
   s.day = Object.assign({}, s.day, { closedDay: false, holiday: '', works: true });
   s.staying = P_STAFF.slice(0, 2); s.stayingOther = []; s.closed = null;
