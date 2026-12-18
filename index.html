@@ -317,6 +317,10 @@
   .tsteps i.on { background: var(--brand); }
   .twig { animation: twig .4s; }
   @keyframes twig { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+  .bindsh { position: fixed; inset: 0; z-index: 60; background: rgba(33,20,13,.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .bindsh .bindcard { background: #fff; border-radius: 22px; padding: 20px 18px; width: 100%; max-width: 420px; max-height: 92vh; overflow: auto; text-align: center; }
+  .bindsh .hm { line-height: 0; }
+  .bindsh h2 { margin: 6px 0; }
 </style>
 </head>
 <body>
@@ -347,7 +351,7 @@ const MON = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','ม�
 const MON_FULL = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 
 let S = null;            // สถานะล่าสุดจากเซิร์ฟเวอร์
-const APP_V = '2026-12-18b';
+const APP_V = '2026-12-18c';
 const KS = ':' + String(API_URL).slice(-24);   // ต่อท้ายคีย์ localStorage ทุกตัว กันชนกับระบบอื่นที่ใช้โดเมน github.io เดียวกัน
 const LK = 'kp.liff:' + String(API_URL).slice(-24);   // คีย์จำ LIFF ID แยกตามระบบ   // รุ่นหน้าแอป — ขึ้นท้ายจอ ไว้เช็คว่าอัปไฟล์ใหม่ขึ้น GitHub แล้วจริง (แก้ทุกครั้งที่ปล่อยรุ่นใหม่)
 /** ป้ายท้ายจอ: รุ่นหน้าแอป + เปิดจากที่ไหน (กลุ่ม = กดเข้างานแล้วแจ้งกลุ่มเองได้) */
@@ -535,7 +539,7 @@ async function refresh(first) {
     if (!j.ok) throw new Error(j.error || 'โหลดไม่สำเร็จ');
     NO_SHOP = null;
     setState(j);
-    if (!PRACTICE) tutSync();
+    if (!PRACTICE) { bindHook(); tutSync(); }
   } catch (e) {
     if (first) fatal('โหลดข้อมูลไม่สำเร็จ: ' + e.message + '\nลองปิดแล้วเปิดใหม่');
     else toast('⚠️ เน็ตไม่เสถียร — ตัวเลขอาจยังไม่อัปเดต', 'warn');
@@ -2525,6 +2529,61 @@ function tutSync() {   // หลังได้ข้อมูลสดจาก
 var tutPage = () => tab === 'boss' ? 'boss.' + bossTab : tab;
 
 /** เรียกท้ายการวาดทุกหน้า: ใส่ปุ่ม 🎓 + เปิดหน้านี้ครั้งแรก = สอนเอง */
+// ---------- ผูกกลุ่มจากปุ่มของบอท (ลิงก์ ?bind=1 ในข้อความทักทายตอนบอทเข้ากลุ่มใหม่) ----------
+// แอปไม่รู้ว่าเป็นกลุ่มไหน → ส่งคำสั่ง "ผูกร้าน <รหัสร้าน>" เข้ากลุ่มในนามเจ้าของ/ผู้จัดการ (liff.sendMessages · ไม่ใช่ push)
+var BIND = (function () {
+  try {
+    const q = new URLSearchParams(location.search);
+    let v = q.get('bind');
+    if (!v && q.get('liff.state')) v = new URLSearchParams(String(q.get('liff.state')).replace(/^[^?]*\?/, '')).get('bind');
+    return v === '1';
+  } catch (e) { return false; }
+})();
+function bindHook() {
+  if (!BIND || PRACTICE || !S) return;
+  BIND = false;                                   // โชว์ครั้งเดียวต่อการเปิด
+  bindShow('pick');
+}
+function bindShow(mode, err) {
+  let el = document.getElementById('bindSheet');
+  if (!el) { el = document.createElement('div'); el.id = 'bindSheet'; el.className = 'bindsh'; document.body.appendChild(el); }
+  const name = esc(S.shop || ''), cmd = b => 'ผูกร้าน ' + S.shopId + (b ? ' ' + b : '');
+  let body;
+  if (!S.registered || !S.me || !S.me.boss) {
+    body = `<div class="hm">${nongSvg('search', 96)}</div><h2>ให้เจ้าของหรือผู้จัดการแตะปุ่มนี้น้า~</h2>
+      <div class="muted">ปุ่ม "เปิดแอปเพื่อผูกกลุ่ม" ใช้ผูกกลุ่มไลน์กับร้าน คนที่เป็นเจ้าของหรือผู้จัดการในแอปเท่านั้นที่ผูกได้</div>`;
+  } else if (!inGroup()) {
+    body = `<div class="hm">${nongSvg('search', 96)}</div><h2>แตะปุ่มจากในกลุ่มไลน์ร้านนะ</h2>
+      <div class="muted">ตอนนี้แอปไม่ได้เปิดจากในกลุ่ม เลยไม่รู้ว่าจะผูกกลุ่มไหน · กลับไปที่กลุ่มร้าน แล้วแตะปุ่ม "เปิดแอปเพื่อผูกกลุ่ม" ในข้อความของน้องพร้อม</div>`;
+  } else if (mode === 'sent') {
+    body = `<div class="hm">${nongSvg('party', 96)}</div><h2>ส่งคำสั่งผูกกลุ่มแล้ว!</h2>
+      <div class="muted">ปิดแอปแล้วดูคำตอบของน้องพร้อมในกลุ่มได้เลย ถ้าผูกสำเร็จ น้องพร้อมจะส่งลิงก์ให้พนักงานในกลุ่มให้เอง</div>
+      <button class="btn" id="bindClose" style="margin-top:14px">ปิดแอป กลับไปที่กลุ่ม</button>`;
+  } else {
+    const brs = S.brNames || [];
+    body = `<div class="hm">${nongSvg('happy', 96)}</div><h2>ผูกกลุ่มนี้กับร้าน ${name}</h2>
+      <div class="muted">แตะครั้งเดียว แอปจะส่งข้อความ "ผูกร้าน" เข้ากลุ่มนี้ในชื่อของคุณ แล้วน้องพร้อมจะผูกให้ ไม่ต้องจำรหัส</div>
+      ${err ? `<div class="note bad">${esc(err)}<br>พิมพ์ในกลุ่มเองได้: <b>${esc(cmd(''))}</b></div>` : ''}
+      <button class="btn" data-bind="" style="margin-top:14px">${mode === 'busy' ? 'กำลังส่ง…' : 'ผูกกลุ่มนี้'}<small>${brs.length ? 'ร้านหลัก · ' : ''}${name}</small></button>
+      ${brs.map(b => `<button class="btn quiet" data-bind="${esc(b)}">ผูกเป็นกลุ่มของ${/^สาขา/.test(b) ? ' ' : 'สาขา '}${esc(b)}</button>`).join('')}`;
+  }
+  el.innerHTML = `<div class="bindcard">${body}${mode === 'sent' ? '' : '<button class="small-btn ghost" id="bindNo" style="width:100%;margin-top:12px">ยังไม่ผูก ปิดหน้านี้</button>'}</div>`;
+  const no = document.getElementById('bindNo');
+  if (no) no.onclick = () => { el.remove(); tutHook(); };
+  const cl = document.getElementById('bindClose');
+  if (cl) cl.onclick = () => { try { liff.closeWindow(); } catch (e) {} el.remove(); };
+  el.querySelectorAll('[data-bind]').forEach(b => b.onclick = async () => {
+    if (mode === 'busy') return;
+    const br = b.dataset.bind;
+    bindShow('busy');
+    try {
+      if (!liff.isApiAvailable('sendMessages')) throw new Error('ส่งข้อความจากหน้านี้ไม่ได้');
+      await liff.sendMessages([{ type: 'text', text: cmd(br) }]);
+      bindShow('sent');
+    } catch (e) { bindShow('pick', 'ส่งเข้ากลุ่มไม่สำเร็จ (' + (e && e.message || e) + ')'); }
+  });
+}
+
 function tutHook() {
   if (PRACTICE || !S || !S.registered) return;
   const k = tutPage(), L = LESSONS[k], app = document.getElementById('app');
@@ -2539,7 +2598,7 @@ function tutHook() {
   if (!TUT_FRESH || tutLearned(k) || tutWait) return;
   tutWait = setTimeout(() => {
     tutWait = null;
-    if (PRACTICE || tutPage() !== k || tutLearned(k) || anyBusy() || pendingShare || joinMode) return;
+    if (PRACTICE || tutPage() !== k || tutLearned(k) || anyBusy() || pendingShare || joinMode || document.getElementById('bindSheet')) return;
     startTut(k, true);
   }, 700);
 }
