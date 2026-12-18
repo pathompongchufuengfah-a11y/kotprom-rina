@@ -362,7 +362,7 @@ const MON = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','ม�
 const MON_FULL = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 
 let S = null;            // สถานะล่าสุดจากเซิร์ฟเวอร์
-const APP_V = '2026-12-18g';
+const APP_V = '2026-12-18h';
 const KS = ':' + String(API_URL).slice(-24);   // ต่อท้ายคีย์ localStorage ทุกตัว กันชนกับระบบอื่นที่ใช้โดเมน github.io เดียวกัน
 const LK = 'kp.liff:' + String(API_URL).slice(-24);   // คีย์จำ LIFF ID แยกตามระบบ   // รุ่นหน้าแอป — ขึ้นท้ายจอ ไว้เช็คว่าอัปไฟล์ใหม่ขึ้น GitHub แล้วจริง (แก้ทุกครั้งที่ปล่อยรุ่นใหม่)
 /** ป้ายท้ายจอ: รุ่นหน้าแอป + เปิดจากที่ไหน (กลุ่ม = กดเข้างานแล้วแจ้งกลุ่มเองได้) */
@@ -404,6 +404,7 @@ function lineErr(e) {
   return [e && e.code, e && e.message, liffOdd()].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ').slice(0, 240);
 }
 let skew = 0;            // เวลาเซิร์ฟเวอร์ − เวลาเครื่อง
+let lvWhy = '';
 let tab = 'time', bossTab = 'today', homeBranch = '';
 let busy = {};           // ปุ่มที่กำลังบันทึก (ไม่ล็อกหน้าจอ แค่กันกดซ้ำปุ่มเดิม)
 let armed = '';          // ปุ่มที่รอแตะยืนยันครั้งที่สอง
@@ -1286,15 +1287,16 @@ async function checkIn() {
 }
 
 /** 📸 เปิดกล้องหน้า → ย่อเหลือด้านยาว 640px + แถบชื่อ/เวลา → JPEG ไม่เกิน ~80KB ('' = ปิดกล้องไปเฉยๆ) */
-function takePhoto(label) {
+function takePhoto(label, rear) {
   return new Promise((resolve, reject) => {
     let inp = document.getElementById('camIn');
     if (!inp) {
       inp = document.createElement('input');
       Object.assign(inp, { id: 'camIn', type: 'file', accept: 'image/*' });
-      inp.setAttribute('capture', 'user'); inp.style.display = 'none';
+      inp.style.display = 'none';
       document.body.appendChild(inp);
     }
+    inp.setAttribute('capture', rear ? 'environment' : 'user');
     inp.value = '';
     inp.oncancel = () => resolve('');
     inp.onchange = () => {
@@ -1361,6 +1363,7 @@ function calCell(c) {
                                 : (hasLeave || (c.ahead <= 0 && (c.came || c.absent))));
   if (!c.off && !st.length) tag = isPass ? '' : (units ? `−${units}` : '0');
   if (st.length) tag = st[0].type === 'ขอเข้าสาย' ? 'สาย' : st[0].type.replace('ลา', '');
+  if (c.blocked && leaveType === 'ลากิจ' && !st.length && !c.off) tag = '⛔';
   if (leaveSel.indexOf(c.k) >= 0) cls = 'on';
   return `<button data-k="${c.k}" class="${cls}${c.ahead > 0 ? ' fut' : ''}" ${shut ? 'disabled' : ''}>${+c.k.slice(8)}${tag ? `<i>${esc(tag)}</i>` : ''}</button>`;
 }
@@ -1398,26 +1401,33 @@ function renderLeave() {
       <div class="total"><span>${total}</span></div>
       ${isPass ? `<div class="muted" style="margin-top:6px">เข้าได้ถึง ${esc(lc.until)} น. · ไม่โดนปรับนาที</div>` : ''}</div>`;
   }
-  const lvPill = l => l.status === 'ปฏิเสธ' ? ['bad', 'ไม่อนุมัติ'] : l.status === 'รออนุมัติ' ? ['warn', 'รออนุมัติ'] :
+  const co = !!lc.company;
+  const lvPill = l => l.status === 'ปฏิเสธ' ? ['bad', 'ไม่อนุมัติ'] : l.status === 'รอผู้จัดการตัดสิน' ? ['warn', 'ผู้จัดการกำลังตัดสิน'] : l.status === 'รออนุมัติ' ? ['warn', 'รออนุมัติ'] :
                      l.checked ? ['blue', 'ผู้จัดการยืนยัน'] : ['blue', 'ระบบนับแล้ว'];
   const mine = (S.myLeaves || []).map(l => {
     const can = l.status !== 'ปฏิเสธ' && !l.checked, mid = 'lv' + l.id;
     return `<div class="item" style="flex-wrap:wrap"><div class="main"><div class="name">${esc(l.type)}</div>
       <div class="sub">${+l.date.slice(8)} ${MON[+l.date.slice(5, 7) - 1]}${l.units ? ` · หัก ${l.units} แรง` : ''}</div></div>
       <span class="pill ${lvPill(l)[0]}">${lvPill(l)[1]}</span>${can ? moreBtn(mid) : ''}
+      ${co && l.reason ? `<div class="muted" style="width:100%;font-size:15px">เหตุผล: ${esc(l.reason)}</div>` : ''}
+      ${co && l.type === 'ลาป่วย' && l.status !== 'ปฏิเสธ' ? `<div style="width:100%">${l.cert === 'รอส่ง' ? `<div class="note warn" style="margin:6px 0">ต้องส่งใบรับรองแพทย์ภายใน ${esc(l.certDue || '')} · ไม่ส่ง = ไม่ได้ค่าแรงวันนั้น</div><button class="small-btn" data-cert="${esc(l.id)}" style="width:100%;min-height:52px">${busy.leaveCert ? 'กำลังส่ง…' : '📷 ถ่ายใบรับรองแพทย์ส่ง'}</button>` : l.cert === 'ส่งแล้ว' ? '<span class="pill blue">ส่งใบรับรองแล้ว</span>' : l.cert === 'เกินกำหนด' ? '<span class="pill bad">เกินกำหนดส่งใบรับรอง</span>' : ''}${l.paid === false ? ' <span class="pill warn">ไม่ได้ค่าแรงวันนี้</span>' : ''}</div>` : ''}
       ${can ? `<div style="width:100%">${moreBox(mid, `<button class="small-btn red" data-cancel="${esc(l.id)}" style="width:100%;min-height:56px">${armed === 'cancel' + l.id ? 'แตะอีกครั้ง ยืนยันยกเลิกใบลา' : 'ยกเลิกใบลานี้'}</button>`)}</div>` : ''}</div>`;
   }).join('');
+  const coHint = !co ? '' : leaveType === 'ลาป่วย' ? `ลาป่วยเดือนนี้ใช้แล้ว ${lc.sickUsed || 0}/${lc.sickQuota == null ? 2 : lc.sickQuota} วัน · เกินสิทธิ์ไม่ได้ค่าแรง · ส่งใบรับรองแพทย์ใน ${lc.certDays == null ? 7 : lc.certDays} วัน`
+    : leaveType === 'ลากิจ' ? 'ลากิจที่อนุมัติ ได้ค่าแรงเหมือนมาทำงาน · วันที่มี ⛔ ผู้จัดการต้องตัดสินใจให้' : '';
   const backTxt = lc.back ? ` · ฉุกเฉินลาย้อนหลังได้ ${lc.back} วัน` : '';
   const hint = isPass ? `${S.noMoney ? '' : `ค่าธรรมเนียม ${baht(lc.fee)} บาท/วัน · `}ลืมขอ? ขอย้อนหลังได้ ${lc.back || 0} วัน (วันที่มาทำงาน ระบบคิดสายใหม่ให้)` :
                leaveType === 'พักร้อน' ? 'พักร้อน = ไม่ได้ค่าแรง ไม่ได้ค่าอาหาร ไม่หักแรง · แตะเลือกได้หลายวัน (ครั้งละไม่เกิน 14 วัน)' + backTxt :
                (leaveType === 'ลาป่วย' && !lc.sickDeduct ? 'ลาป่วยไม่หักแรง' : 'ตัวเลขใต้วัน = แรงที่หัก (อังคาร ศุกร์ เสาร์ หักหนักกว่า)') + backTxt;
+  const whyBox = co && !isPass ? `<div class="field" style="margin:0 0 12px"><label for="lvWhy">เหตุผลการลา (ต้องใส่)</label><input id="lvWhy" value="${esc(lvWhy)}" maxlength="200" placeholder="เช่น ไปหาหมอ · ธุระที่บ้าน"></div>` : '';
   app.innerHTML = `
     <div class="seg">${[['ลากิจ', 'ลากิจ'], ['ลาป่วย', 'ลาป่วย'], ['พักร้อน', 'พักร้อน'], ['ขอเข้าสาย', 'เข้าสาย']].map(x =>
       `<button data-t="${x[0]}" class="${leaveType === x[0] ? 'on' : ''}">${x[1]}</button>`).join('')}</div>
-    <div class="card"><div class="muted" style="margin-bottom:8px">${hint}</div><div class="cal">${grid}</div>
+    <div class="card"><div class="muted" style="margin-bottom:8px">${hint}</div>${coHint ? `<div class="note" style="margin:0 0 8px">${coHint}</div>` : ''}<div class="cal">${grid}</div>
       <div class="legend"><span><i class="dot on"></i>เลือกอยู่</span>
         <span><i class="dot appr"></i>ลาแล้ว</span><span><i class="dot rej"></i>ไม่อนุมัติ</span></div></div>
     ${sum}
+    ${whyBox}
     <button class="btn" id="lvGo" ${picked.length && !busy.leave ? '' : 'disabled'}>${busy.leave ? '<span class="busy">กำลังส่ง</span>' :
       picked.length ? `ส่ง${isPass ? 'ขอเข้าสาย' : 'ใบลา'} ${picked.length} วัน` : 'แตะวันในปฏิทินก่อน'}<small>ระบบนับให้ทันที · ผู้จัดการตรวจตอนปิดงวด</small></button>
     ${mine ? `<div class="gap"></div><div class="card" id="myLv"><h2>ใบลาของฉัน</h2><div class="list">${mine}</div></div>` : ''}`;
@@ -1428,9 +1438,19 @@ function renderLeave() {
     render();
   });
   app.querySelectorAll('[data-cancel]').forEach(b => b.onclick = () => twoTap('cancel' + b.dataset.cancel, () => act('cancelLeave', { id: b.dataset.cancel }, s => { s.myLeaves = (s.myLeaves || []).filter(l => l.id !== b.dataset.cancel); })));
+  const wb = document.getElementById('lvWhy'); if (wb) wb.oninput = () => { lvWhy = wb.value; };
+  app.querySelectorAll('[data-cert]').forEach(b => b.onclick = async () => {
+    if (busy.leaveCert) return;
+    let pic = '';
+    try { pic = await takePhoto('ใบรับรองแพทย์ ' + (S.me.name || ''), true); } catch (e) { return toast('📷 ' + e.message, 'bad'); }
+    if (!pic) return;
+    const r = await act('leaveCert', { id: b.dataset.cert, pic });
+    if (r && r.ok) render();
+  });
   document.getElementById('lvGo').onclick = async () => {
-    const r = await act('leave', { type: leaveType, dates: leaveSel.slice().sort() });
-    if (r && r.ok) leaveSel = [];
+    if (co && !isPass && !lvWhy.trim()) { document.getElementById('lvWhy').focus(); return toast('⚠️ ใส่เหตุผลการลาก่อนนะ', 'bad'); }
+    const r = await act('leave', Object.assign({ type: leaveType, dates: leaveSel.slice().sort() }, co && !isPass ? { reason: lvWhy.trim() } : {}));
+    if (r && r.ok) { leaveSel = []; lvWhy = ''; }
     render();
   };
   tutHook();
@@ -1667,20 +1687,29 @@ function holidayCard(r) {
 }
 
 const lvReason = {};   // เหตุผลที่พิมพ์ค้างไว้ (กันหายตอนหน้าวาดใหม่หลังแตะครั้งแรก)
+function blockedCard() {
+  const bl = (S.leaveCfg || {}).blocked || [];
+  return `<div class="card"><b>⛔ วันที่ห้ามลากิจ</b><div class="muted" style="font-size:15px;margin:4px 0 8px">ค่าเริ่มต้นลากิจได้ทุกวัน · วันที่ห้าม พนักงานยังขอได้ แต่ต้องรอผู้จัดการตัดสิน</div>
+    <div class="row"><input type="date" id="blkD" style="flex:1"><button class="small-btn" id="blkAdd">ห้ามวันนี้</button></div>
+    ${bl.length ? `<div class="list" style="margin-top:8px">${bl.map(d => `<div class="item"><div class="main">${+String(d).slice(8)} ${MON[+String(d).slice(5, 7) - 1]}</div><button class="small-btn ghost" data-blkoff="${esc(d)}">เปิดให้ลา</button></div>`).join('')}</div>` : ''}</div>`;
+}
 function bossLeavesHtml(r) {
-  if (!r.items.length) return `<div class="card hero"><div class="hm">${nongSvg('happy', 110)}</div><h2 style="margin:0">ยังไม่มีใบลาเลย สบายๆ~</h2></div>`;
+  const pre = r.company && r.canDecide ? blockedCard() : '';
+  if (!r.items.length) return pre + `<div class="card hero"><div class="hm">${nongSvg('happy', 110)}</div><h2 style="margin:0">ยังไม่มีใบลาเลย สบายๆ~</h2></div>`;
   const head = r.todo ? `<div class="card"><div class="note warn" style="margin-top:0">ติ๊กให้ครบก่อนปิดงวด · เหลือ ${r.todo} ใบ<br>
       <span style="font-size:15px">ระบบนับแรงให้แล้ว แค่ดูว่าถูกไหม · ไม่ถูก กด "ไม่อนุมัติ" (วันที่ผ่านไปแล้วจะกลายเป็นขาดงาน)</span></div></div>`
     : '<div class="card"><div class="note ok" style="margin-top:0">✔️ ติ๊กครบทุกใบแล้ว</div></div>';
-  return head + r.items.map(x => {
+  return pre + (r.company && !r.canDecide ? '<div class="card"><div class="note warn" style="margin-top:0">ผู้จัดการสาขาอนุมัติใบลาไม่ได้ · ให้ผู้จัดการบริษัทหรือเจ้าของกดแทน</div></div>' : '') + head + r.items.map(x => {
     const self = x.name === S.me.name, rej = x.status === 'ปฏิเสธ';
     const pill = rej ? '<span class="pill bad">ไม่อนุมัติ</span>' : x.todo ? '<span class="pill warn">รอติ๊ก</span>' : '<span class="pill blue">✔️ ยืนยันแล้ว</span>';
     const adj = !(x.type === 'ขอเข้าสาย' || rej), mid = 'lu' + x.id;
     return `<div class="card"><div class="row" style="flex-wrap:nowrap;align-items:flex-start"><div style="flex:1;min-width:0"><div style="font-size:20px;font-weight:700">${esc(x.name)} · ${esc(x.type)}</div>
       <div class="muted">${esc(x.day)} · ${esc(x.mode)}${x.units ? ` · หัก ${x.units} แรง` : ''} · ${esc(x.id)}</div>
+      ${r.company && x.reason ? `<div style="font-size:16px;margin-top:4px">เหตุผล: ${esc(x.reason)}</div>` : ''}
+      ${x.needsManager ? '<span class="pill warn">⛔ วันห้ามลากิจ · ต้องตัดสิน</span> ' : ''}${r.company && x.type === 'ลาป่วย' ? `<span class="pill ${x.cert === 'ส่งแล้ว' ? 'blue' : 'warn'}">ใบรับรอง: ${esc(x.cert || '–')}${x.cert === 'รอส่ง' && x.certDue ? ' ภายใน ' + esc(x.certDue) : ''}</span>${x.certPic ? ` <button class="small-btn ghost" data-ph="${esc(x.certPic)}">ดูใบรับรอง</button>` : ''}` : ''}${r.company && x.paid === false ? ' <span class="pill bad">ไม่ได้ค่าแรง</span>' : ''}
       ${x.back ? '<span class="pill warn">⚠️ ลาย้อนหลัง</span>' : ''}${x.by && !x.todo ? `<div class="muted" style="font-size:14px">โดย ${esc(x.by)}</div>` : ''}</div>${pill}${adj ? moreBtn(mid) : ''}</div>
-    ${rej ? '' : `${self ? `<input id="r_${esc(x.id)}" value="${esc(lvReason[x.id] || '')}" placeholder="ใบลาของตัวเอง — ใส่เหตุผลก่อนกดไม่อนุมัติ" style="width:100%;margin-top:10px">` : ''}
-      <div class="row" style="margin-top:12px">${x.todo ? `<button class="small-btn green" data-ok="${esc(x.id)}" style="flex:1">✔️ ถูกต้อง</button>` : ''}
+    ${rej || (r.company && !r.canDecide) ? '' : `${self ? `<input id="r_${esc(x.id)}" value="${esc(lvReason[x.id] || '')}" placeholder="ใบลาของตัวเอง — ใส่เหตุผลก่อนกดไม่อนุมัติ" style="width:100%;margin-top:10px">` : ''}
+      <div class="row" style="margin-top:12px">${x.todo ? `<button class="small-btn green" data-ok="${esc(x.id)}" style="flex:1">${r.company ? '✔️ อนุมัติ' : '✔️ ถูกต้อง'}</button>` : ''}
       <button class="small-btn red" data-no="${esc(x.id)}" style="flex:1">${armed === 'no' + x.id ? 'แตะอีกครั้ง' : 'ไม่อนุมัติ'}</button></div>`}
     ${adj ? moreBox(mid, `<div class="row" style="flex-wrap:nowrap"><span style="flex:1;font-weight:700">ปรับแรง (ตอนนี้ ${x.units})</span>
       <input type="number" min="0" max="10" id="u_${esc(x.id)}" value="${x.units}" style="width:80px">
@@ -1760,14 +1789,14 @@ function readDed(px, rows) {
 function bossSetHtml(r) {
   paySetInit('os', r, S.shopId);
   const emps = r.emps.map((e, i) => `<div class="item" style="flex-wrap:wrap"><div class="main"><div class="name">${esc(e.name)}
-      ${e.owner ? '<span class="pill">เจ้าของ</span>' : e.manager ? '<span class="pill blue">ผู้จัดการ</span>' : ''}</div><div class="sub">${esc(e.dept)}</div></div>
+      ${e.owner ? '<span class="pill">เจ้าของ</span>' : e.companyMgr ? '<span class="pill blue">ผู้จัดการบริษัท</span>' : e.branchMgr ? '<span class="pill blue">ผู้จัดการสาขา</span>' : e.manager ? '<span class="pill blue">ผู้จัดการ</span>' : ''}</div><div class="sub">${esc(e.dept)}</div></div>
     ${r.shiftOn && !e.owner ? `<div class="row" style="width:100%"><span class="muted" style="font-size:15px">กะประจำ</span><select data-esh="${i}" style="flex:1" aria-label="กะประจำของ ${esc(e.name)}">
       ${r.shifts.map(x => `<option ${x.name === e.shift ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}${e.shift && !r.shifts.some(x => x.name === e.shift) ? '<option selected value="">—</option>' : ''}</select></div>` : ''}
     ${r.branches && r.branches.length && !e.owner ? `<div class="row" style="width:100%"><span class="muted" style="font-size:15px">สาขาประจำ</span><select data-ebr="${i}" style="flex:1" aria-label="สาขาประจำของ ${esc(e.name)}">
       ${[''].concat(r.branches.map(b => b.name)).map(b => `<option value="${esc(b)}" ${(e.branch || '') === b ? 'selected' : ''}>${esc(b || r.mainName)}</option>`).join('')}</select></div>` : ''}
     <div class="row" style="width:100%"><input type="number" id="w${i}" value="${e.wage}" style="width:110px"><span class="muted">บ./วัน</span>
       <button class="small-btn ghost" data-wage="${i}">บันทึก</button>
-      ${e.owner ? '' : `<button class="small-btn ${e.manager ? 'ghost' : ''}" data-role="${i}">${e.manager ? 'ถอดผู้จัดการ' : 'ตั้งเป็นผู้จัดการ'}</button> <button class="small-btn ${e.acct ? 'ghost' : ''}" data-acct="${i}">${e.acct ? 'ถอดฝ่ายบัญชี' : 'ตั้งเป็นฝ่ายบัญชี'}</button>`}</div></div>`).join('');
+      ${e.owner ? '' : (S.leaveCfg || {}).company ? `<select data-rl="${i}" style="flex:1" aria-label="ตำแหน่งของ ${esc(e.name)}">${[['', 'พนักงาน'], ['ผู้จัดการบริษัท', 'ผู้จัดการบริษัท (อนุมัติลา)'], ['ผู้จัดการสาขา', 'ผู้จัดการสาขา'], ['ผู้จัดการ', 'ผู้จัดการ (แบบเดิม)'], ['ฝ่ายบัญชี', 'ฝ่ายบัญชี']].map(o => `<option value="${o[0]}" ${(e.companyMgr ? 'ผู้จัดการบริษัท' : e.branchMgr ? 'ผู้จัดการสาขา' : e.acct ? 'ฝ่ายบัญชี' : e.manager ? 'ผู้จัดการ' : '') === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>` : `<button class="small-btn ${e.manager ? 'ghost' : ''}" data-role="${i}">${e.manager ? 'ถอดผู้จัดการ' : 'ตั้งเป็นผู้จัดการ'}</button> <button class="small-btn ${e.acct ? 'ghost' : ''}" data-acct="${i}">${e.acct ? 'ถอดฝ่ายบัญชี' : 'ตั้งเป็นฝ่ายบัญชี'}</button>`}</div></div>`).join('');
   const gpsCard = `<div class="card"><h2>ตำแหน่งร้าน</h2>${r.hasGps ? '' : '<div class="note bad" style="margin:0 0 10px">ยังไม่ได้ตั้ง — พนักงานยังเข้างานไม่ได้</div>'}
       ${locBox('ol', r.gps || null, busy.gps)}</div>`;
   const link = S.liffLink || '';
@@ -1892,6 +1921,9 @@ function wireBoss(app) {
     app.querySelectorAll('[data-ph]').forEach(b => b.onclick = () => showPhoto(b.dataset.ph));
   }
   if (bossTab === 'leaves') {
+    const ba = document.getElementById('blkAdd');
+    if (ba) ba.onclick = async () => { const d = val('blkD'); if (!d) return toast('⚠️ เลือกวันที่ก่อน', 'bad'); const res = await act('setLeaveBlocked', { dates: [d], on: true }); if (res && res.ok) { refresh(); loadBoss(); } };
+    app.querySelectorAll('[data-blkoff]').forEach(b => b.onclick = async () => { const res = await act('setLeaveBlocked', { dates: [b.dataset.blkoff], on: false }); if (res && res.ok) { refresh(); loadBoss(); } });
     app.querySelectorAll('[data-ok]').forEach(b => b.onclick = async () => { const x = r.items.filter(i => i.id === b.dataset.ok)[0];
       await act('decide', { id: b.dataset.ok, decision: 'อนุมัติ' }, () => { if (x && x.todo) { x.todo = false; r.todo = Math.max(0, (r.todo || 0) - 1); } }); loadBoss(); });
     app.querySelectorAll('[id^="r_"]').forEach(el => el.oninput = () => { lvReason[el.id.slice(2)] = el.value; });
@@ -1958,6 +1990,11 @@ function wireBoss(app) {
       const e = r.emps[+b.dataset.wage];
       const res = await act('setWage', { name: e.name, wage: val('w' + b.dataset.wage), reason: e.name === S.me.name ? 'เจ้าของตั้งค่าแรงตัวเอง' : '' });
       if (res && res.ok) loadBoss();
+    });
+    app.querySelectorAll('[data-rl]').forEach(el => el.onchange = async () => {
+      const e = r.emps[+el.dataset.rl];
+      const res = await act('setRole', { name: e.name, role: el.value });
+      if (res && res.ok) refresh(); loadBoss();
     });
     app.querySelectorAll('[data-role]').forEach(b => b.onclick = async () => {
       const e = r.emps[+b.dataset.role];
