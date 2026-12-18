@@ -362,7 +362,7 @@ const MON = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','ม�
 const MON_FULL = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 
 let S = null;            // สถานะล่าสุดจากเซิร์ฟเวอร์
-const APP_V = '2026-12-18f';
+const APP_V = '2026-12-18g';
 const KS = ':' + String(API_URL).slice(-24);   // ต่อท้ายคีย์ localStorage ทุกตัว กันชนกับระบบอื่นที่ใช้โดเมน github.io เดียวกัน
 const LK = 'kp.liff:' + String(API_URL).slice(-24);   // คีย์จำ LIFF ID แยกตามระบบ   // รุ่นหน้าแอป — ขึ้นท้ายจอ ไว้เช็คว่าอัปไฟล์ใหม่ขึ้น GitHub แล้วจริง (แก้ทุกครั้งที่ปล่อยรุ่นใหม่)
 /** ป้ายท้ายจอ: รุ่นหน้าแอป + เปิดจากที่ไหน (กลุ่ม = กดเข้างานแล้วแจ้งกลุ่มเองได้) */
@@ -404,7 +404,7 @@ function lineErr(e) {
   return [e && e.code, e && e.message, liffOdd()].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ').slice(0, 240);
 }
 let skew = 0;            // เวลาเซิร์ฟเวอร์ − เวลาเครื่อง
-let tab = 'time', bossTab = 'today';
+let tab = 'time', bossTab = 'today', homeBranch = '';
 let busy = {};           // ปุ่มที่กำลังบันทึก (ไม่ล็อกหน้าจอ แค่กันกดซ้ำปุ่มเดิม)
 let armed = '';          // ปุ่มที่รอแตะยืนยันครั้งที่สอง
 let armTimer = null;
@@ -870,7 +870,7 @@ function render() {
   const tabs = S.me.noClock ? [['audit', TAB_ICON.audit, 'ประวัติ']]
     : [['time', TAB_ICON.time, 'ลงเวลา'], ['leave', TAB_ICON.leave, 'ขอลา'], ['my', TAB_ICON.my, 'ของฉัน'], ['audit', TAB_ICON.audit, 'ประวัติ']];
   if (S.me.boss) tabs.push(['boss', TAB_ICON.boss, 'ผู้จัดการ']);
-  if (S.me.noClock && !tabs.some(t => t[0] === tab)) { tab = S.me.boss ? 'boss' : 'audit'; setTimeout(() => { if (tab === 'boss') loadBoss(); else loadAudit(); }, 0); }
+  if (S.me.noClock && !tabs.some(t => t[0] === tab)) { tab = S.me.boss ? 'boss' : 'audit'; if (S.me.boss) bossTab = 'home'; setTimeout(() => { if (tab === 'boss') loadBoss(); else loadAudit(); }, 0); }
   const nav = document.getElementById('tabs');
   nav.hidden = false;
   nav.innerHTML = tabs.map(t => `<button class="${tab === t[0] ? 'on' : ''}" data-tab="${t[0]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${t[1]}"/></svg>${t[2]}</button>`).join('');
@@ -1516,7 +1516,11 @@ async function loadBoss() {
   const k = bossTab, g = TUT_GEN;
   try {
     let r;
-    if (k === 'today') r = await api('bossToday', { date: bossDate });
+    if (k === 'home') {
+      r = await api('bossToday', { date: bossDate });
+      try { const lv = await api('bossLeaves'); if (lv && lv.ok) bossCache.leaves = lv; } catch (e) {}
+    }
+    else if (k === 'today') r = await api('bossToday', { date: bossDate });
     else if (k === 'leaves') r = await api('bossLeaves');
     else if (k === 'pay') r = await api('payPreview');
     else if (k === 'shift') r = await api('shiftWeek', { week: shiftWk });
@@ -1529,13 +1533,14 @@ async function loadBoss() {
 
 function renderBoss() {
   moreReset(tab + '/' + bossTab + '/' + bossOpen);
-  const subs = [['today', 'วันนี้']].concat(S.shift ? [['shift', 'ตารางกะ']] : [], [['leaves', 'ใบลา']], S.me.money === false ? [] : [['pay', 'จ่ายเงิน']]);
+  const subs = [['home', '🏠 ภาพรวม'], ['today', 'วันนี้']].concat(S.shift ? [['shift', 'ตารางกะ']] : [], [['leaves', 'ใบลา']], S.me.money === false ? [] : [['pay', 'จ่ายเงิน']]);
   if (bossTab === 'shift' && !S.shift) bossTab = 'today';
   if (S.me.owner) subs.push(['set', 'ตั้งค่า']);
   const r = bossCache[bossTab];
   let body = '';
   if (!r) body = loadingHtml();
   else if (!r.ok) body = `<div class="card"><div class="note bad">${esc(r.error || 'ผิดพลาด')}</div></div>`;
+  else if (bossTab === 'home') body = bossHomeHtml(r);
   else if (bossTab === 'today') body = bossTodayHtml(r);
   else if (bossTab === 'leaves') body = bossLeavesHtml(r);
   else if (bossTab === 'pay') body = bossPayHtml(r);
@@ -1571,6 +1576,28 @@ function manageBox(x, r) {
     <button class="small-btn red" data-unbind="${esc(x.name)}">${armed === 'unbind' + x.name ? 'แตะอีกครั้ง' : 'ปลด'}</button></div>`;
   if (rare) h += `<div class="more">${moreBtn('mg', 'เพิ่มเติม')}</div>${moreBox('mg', rare)}`;
   return h + '</div>';
+}
+
+/** 🏠 ภาพรวม: ใครมา/ยังไม่มา แยกสาขา + ทางลัด (เจ้าของ/ผู้จัดการ) */
+function bossHomeHtml(r) {
+  const rows = r.rows || [];
+  const branches = Array.from(new Set(rows.map(x => x.branch).filter(Boolean)));
+  if (homeBranch && branches.indexOf(homeBranch) < 0) homeBranch = '';
+  const v = homeBranch ? rows.filter(x => x.branch === homeBranch) : rows;
+  const on = v.filter(x => x.status === ST_WORK), wait = v.filter(x => x.status === 'ยังไม่มา'), bad = v.filter(x => x.status === 'ขาดงาน');
+  const done = v.length - on.length - wait.length - bad.length;
+  const pend = (bossCache.leaves || {}).todo || 0;
+  const chip = (n, t, c) => `<div style="flex:1;min-width:70px;text-align:center"><div style="font-size:30px;font-weight:700;color:${c}">${n}</div><div class="muted" style="font-size:15px">${t}</div></div>`;
+  const nm = a => a.length ? a.map(x => esc(x.name) + (x.branch && !homeBranch ? ` <span class="muted">(${esc(x.branch)})</span>` : '')).join(' · ') : '–';
+  return `${branches.length ? `<div class="field" style="margin:0 0 10px"><label for="hbSel">ดูสาขา</label><select id="hbSel"><option value="">ทุกสาขา</option>${branches.map(b => `<option value="${esc(b)}"${b === homeBranch ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select></div>` : ''}
+    <div class="card"><h2 style="margin:0 0 8px">${esc(r.label)}</h2>
+      <div class="row" style="flex-wrap:nowrap;gap:4px">${chip(on.length, 'กำลังทำงาน', 'var(--ok,#2e7d32)')}${chip(wait.length, 'ยังไม่มา', 'var(--brand)')}${chip(done, 'เลิกแล้ว', 'inherit')}${chip(bad.length, 'ขาด', 'var(--bad)')}</div></div>
+    <div class="card"><b>⏳ ยังไม่มา</b><div class="muted" style="margin-top:6px;font-size:17px">${nm(wait)}</div></div>
+    <div class="card"><b>🟢 กำลังทำงาน</b><div class="muted" style="margin-top:6px;font-size:17px">${nm(on)}</div></div>
+    <div class="card"><b>เมนูลัด</b>
+      <button class="btn" data-go="leaves" style="margin:10px 0 0;min-height:56px">📝 ใบลา${pend ? ` · รออนุมัติ ${pend}` : ''}</button>
+      ${S.me.owner ? '<button class="btn quiet" data-go="set" style="margin:8px 0 0;min-height:56px">👥 พนักงาน · ตำแหน่ง · ตั้งค่า</button>' : ''}
+      <button class="btn quiet" data-go="today" style="margin:8px 0 0;min-height:56px">🗓 จัดการรายวัน</button></div>`;
 }
 
 function bossTodayHtml(r) {
@@ -1823,6 +1850,10 @@ function wireBoss(app) {
   const r = bossCache[bossTab];
   if (!r || !r.ok) return;
   const val = id => { const el = document.getElementById(id); return el ? el.value : ''; };
+  if (bossTab === 'home') {
+    const sel = document.getElementById('hbSel'); if (sel) sel.onchange = () => { homeBranch = sel.value; renderBoss(); };
+    app.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { bossTab = b.dataset.go; renderBoss(); loadBoss(); });
+  }
   if (bossTab === 'today') {
     const dt = document.getElementById('bdDate');
     if (dt) dt.onchange = () => { bossDate = dt.value; bossOpen = ''; bossCache.today = null; renderBoss(); loadBoss(); };
@@ -2621,6 +2652,12 @@ var LESSONS = {
     { sel: '[data-more="audit"]', tap: 1, mood: 'wink', say: 'อยากดูงวดก่อน แตะ ⋯' },
     { sel: '#app [data-p]', mood: 'happy', say: 'แตะปุ่มนี้เพื่อสลับไปดูงวดก่อน', next: 'เข้าใจแล้ว' },
     END('เย้~ ดูประวัติแก้ไขเป็นแล้ว!')] },
+  'boss.home': { title: 'หน้าภาพรวม', keys: ['boss.home'], ok: () => !!S.me.boss, steps: [
+    { say: 'นี่คือหน้าแรกของเจ้าของ/ผู้จัดการน้า~ ดูทั้งร้านได้ในหน้าเดียว', sub: T_IN, next: 'เริ่มเลย' },
+    { sel: '#app .card .row', mood: 'search', say: 'ตัวเลขนี้คือคนกำลังทำงาน ยังไม่มา เลิกแล้ว และขาด ของวันนี้' },
+    { sel: '#hbSel', opt: 1, mood: 'wink', say: 'มีหลายสาขา เลือกดูทีละสาขาตรงนี้ได้', sub: 'ถ้าร้านมีสาขาเดียว ช่องนี้จะไม่ขึ้น', next: 'เข้าใจแล้ว' },
+    { sel: '#app [data-go="leaves"]', mood: 'happy', say: 'ปุ่มลัดไปหน้าใบลา ถ้ามีใบรออนุมัติ จะมีตัวเลขบอก', next: 'เข้าใจแล้ว' },
+    END('เย้~ รู้จักหน้าภาพรวมแล้ว!')] },
   'boss.today': { title: 'หน้าผู้จัดการ', keys: ['boss.today', 'audit'], ok: () => !!S.me.boss, steps: [
     { say: 'สวัสดีน้า~ น้องพร้อมจะพาดูหน้าผู้จัดการ', sub: T_IN, next: 'เริ่มเลย' },
     { sel: '#app .card .list', mood: 'search', say: 'นี่คือทุกคนวันนี้ ใครมา ใครสาย ใครยังไม่มา', sub: 'รายชื่อในโหมดฝึกเป็นตัวอย่าง', next: 'เข้าใจแล้ว' },
