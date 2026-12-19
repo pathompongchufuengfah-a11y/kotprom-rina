@@ -367,7 +367,7 @@ const MON = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','ม�
 const MON_FULL = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 
 let S = null;            // สถานะล่าสุดจากเซิร์ฟเวอร์
-const APP_V = '2026-12-19g';
+const APP_V = '2026-12-19h';
 const KS = ':' + String(API_URL).slice(-24);   // ต่อท้ายคีย์ localStorage ทุกตัว กันชนกับระบบอื่นที่ใช้โดเมน github.io เดียวกัน
 const LK = 'kp.liff:' + String(API_URL).slice(-24);   // คีย์จำ LIFF ID แยกตามระบบ   // รุ่นหน้าแอป — ขึ้นท้ายจอ ไว้เช็คว่าอัปไฟล์ใหม่ขึ้น GitHub แล้วจริง (แก้ทุกครั้งที่ปล่อยรุ่นใหม่)
 /** ป้ายท้ายจอ: รุ่นหน้าแอป + เปิดจากที่ไหน (กลุ่ม = กดเข้างานแล้วแจ้งกลุ่มเองได้) */
@@ -992,6 +992,7 @@ function render() {
   renderBill(); renderUpd();
   if (!S) return;
   document.getElementById('title').textContent = (S.shop || '') + ' · โคตรพร้อม';
+  if (ownMode) return renderOwnerEnter();
   if (!S.registered) { document.getElementById('who').textContent = 'ยินดีต้อนรับ'; return renderRegister(); }
   if (joinMode && S.canJoin) return renderRegister();      // ผู้สร้าง/แอดมินลงชื่อเป็นพนักงานของร้านนี้
   joinMode = false;
@@ -1029,7 +1030,8 @@ function renderMaint() {
 }
 
 // ---------- ลงทะเบียน: เลือกชื่อที่ผู้จัดการ/แอดมินเพิ่มไว้ + รหัส 4 ตัว (ไม่ต้องสมัคร) ----------
-let regMode = '', regPick = '', joinMode = false, regCode = '', regRe = false;   // regCode: วาดหน้าใหม่แล้วรหัสไม่หาย · regRe: ขอไปแล้วแต่จะเลือกชื่อใหม่
+let regNameDraft = '', ownMode = false;   // รอบ D-1: ownMode = หน้าใส่รหัสเจ้าของ
+let regMode = '', regPick = '', joinMode = false, regCode = '', regRe = false, regBr = null, regRole = '';   // รอบ D-1: regBr = สาขาที่เลือก (null = ยังไม่เลือก · '' = สาขาหลัก) · regRole = หน้าที่   // regCode: วาดหน้าใหม่แล้วรหัสไม่หาย · regRe: ขอไปแล้วแต่จะเลือกชื่อใหม่
 document.addEventListener('touchstart', () => {}, { passive: true });   // iOS แสดงอาการกดปุ่ม (:active) เฉพาะหน้าที่ฟัง touchstart
 function renderRegister() {
   queueMicrotask(tutHook);
@@ -1040,24 +1042,51 @@ function renderRegister() {
   const codeBox = `<div class="field" style="margin:14px 0 0"><label for="rgCode">รหัสร้าน 4 ตัว (ขอจากผู้จัดการ)</label>
       <input id="rgCode" inputmode="numeric" autocomplete="off" maxlength="8" value="${esc(regCode)}"></div>`;
   const sending = busy.claimReq || busy.relink || busy.register;
+  // รอบ D-1: ร้านหลายสาขา → เลือกสาขาก่อน แล้วเห็นเฉพาะชื่อในสาขานั้น
+  const brs = S.regBranches || [], brOn = brs.length > 0, nb = S.nameBr || {};
+  if (brOn && regBr !== null && !brs.some(b => b.v === regBr)) regBr = null;
+  const brLabel = brOn && regBr !== null ? (brs.filter(b => b.v === regBr)[0] || {}).label : '';
+  const brLine = brLabel ? `<div class="row" style="flex-wrap:nowrap;margin:0 0 10px"><div style="flex:1;font-weight:700">🏬 ${esc(brLabel)}</div><button class="small-btn ghost" id="rgBrRe">เปลี่ยนสาขา</button></div>` : '';
+  if (brOn && regBr === null && !regMode && !S.claim) {
+    app.innerHTML = `
+      <div class="card hero" style="background:var(--brand-500);border-color:var(--brand-500)"><div class="hm">${nongSvg('wink', 120)}</div>
+        <h2 style="margin:4px 0 0;font-size:26px">คุณทำงานสาขาไหน?</h2><div style="font-weight:600">แตะสาขาของตัวเอง แล้วค่อยเลือกชื่อ</div></div>
+      <div class="card"><div class="pick">${brs.map(b => `<button data-rb="${esc(b.v)}">🏬 ${esc(b.label)}</button>`).join('')}</div></div>
+      ${joinMode ? '<div class="gap"></div><button class="btn quiet" id="rgCancel">กลับหน้าผู้จัดการ</button>' : '<div class="gap"></div>' + ownBtn('rgOwn')}${appFoot()}`;
+    document.getElementById('rgOwn') && (document.getElementById('rgOwn').onclick = () => { ownMode = true; render(); window.scrollTo(0, 0); });
+    app.querySelectorAll('[data-rb]').forEach(b => b.onclick = () => { regBr = b.dataset.rb; regPick = ''; render(); window.scrollTo(0, 0); });
+    const rc0 = document.getElementById('rgCancel');
+    if (rc0) rc0.onclick = () => { joinMode = false; regPick = ''; render(); };
+    return;
+  }
+  const roles = S.regRoles || [];
+  const roleBox = roles.length ? `<div class="field" style="margin:14px 0 0"><span class="lb">หน้าที่ของคุณ</span><div class="pick">${roles.map(v =>
+    `<button data-rr="${esc(v)}" class="${regRole === v ? 'on' : ''}">${esc(v || 'พนักงาน')}</button>`).join('')}</div></div>` : '';
   if (regMode === 'new') {
     app.innerHTML = `
       <div class="card hero"><div class="hm">${nongSvg('happy', 110)}</div><h2 style="margin:6px 0 0">ลงทะเบียนชื่อใหม่</h2>
         <div class="muted">ใช้เมื่อไม่มีชื่อของคุณในรายชื่อ</div></div>
-      <div class="card"><div class="field" style="margin:0"><label for="rgName">ชื่อเล่น (คำเดียว)</label><input id="rgName" autocomplete="off"></div>${codeBox}</div>
-      <button class="btn" id="rgGo">ลงทะเบียน</button>
-      <div class="gap"></div><button class="btn quiet" id="rgBack">ย้อนกลับ</button>`;
+      <div class="card">${brLine}<div class="field" style="margin:0"><label for="rgName">ชื่อเล่น (คำเดียว)</label><input id="rgName" autocomplete="off" value="${esc(regNameDraft)}"></div>${roleBox}${codeBox}</div>
+      <button class="btn" id="rgGo" ${sending ? 'disabled' : ''}>${sending ? 'กำลังส่ง… ⏳' : 'ลงทะเบียน'}</button>
+      <div class="gap"></div><button class="btn quiet" id="rgBack">ย้อนกลับ</button>${appFoot()}`;
+    const nmIn = document.getElementById('rgName'); nmIn.oninput = () => { regNameDraft = nmIn.value; };
+    const cIn = document.getElementById('rgCode'); cIn.oninput = () => { regCode = cIn.value; };
+    app.querySelectorAll('[data-rr]').forEach(b => b.onclick = () => { regRole = b.dataset.rr; render(); });
+    const bre = document.getElementById('rgBrRe'); if (bre) bre.onclick = () => { regBr = null; regMode = ''; render(); };
     document.getElementById('rgBack').onclick = () => { regMode = ''; render(); };
     document.getElementById('rgGo').onclick = () => {
       const name = document.getElementById('rgName').value.trim(), code = document.getElementById('rgCode').value.trim();
       if (!name) return toast('ใส่ชื่อเล่นก่อนนะ', 'bad');
       if (!code) return toast('ใส่รหัสร้านด้วย', 'bad');
-      act('register', { name, code });
+      const p = act('register', Object.assign({ name, code }, roles.length ? { role: regRole } : {}, brOn ? { branch: regBr } : {}));
+      render();                                   // ปุ่มขึ้น "กำลังส่ง…" ทันที
+      p.then(res => { if (res && res.ok) { regNameDraft = ''; regBr = null; regRole = ''; } });
     };
     return;
   }
   const owners = S.owners || [];
-  const btns = all.map(n => {
+  const shown = brOn ? all.filter(n => !(n in nb) || nb[n] === regBr) : all;   // ชื่อที่ไม่รู้สาขา (เช่นโหมดฝึก) โชว์ทุกสาขา
+  const btns = shown.map(n => {
     const isFree = free.indexOf(n) >= 0, own = owners.indexOf(n) >= 0;
     return `<button data-n="${esc(n)}" class="${regPick === n ? 'on' : ''}${isFree ? '' : ' taken'}">${esc(n)}${isFree ? '' : `<small>ผูกเครื่องอื่นแล้ว · ${own ? 'แตะเพื่อขอย้าย' : 'ใส่รหัสย้ายมาเครื่องนี้ได้'}</small>`}</button>`;
   }).join('');
@@ -1080,18 +1109,20 @@ function renderRegister() {
   app.innerHTML = `
     <div class="card hero" style="background:var(--brand-500);border-color:var(--brand-500)"><div class="hm">${nongSvg('wink', 120)}</div>
       <h2 style="margin:4px 0 0;font-size:26px">สวัสดี! คุณคือใคร?</h2><div style="font-weight:600">แตะชื่อตัวเอง ทำครั้งเดียว ใช้ได้ตลอด</div></div>
-    <div class="card">${btns ? `<div class="pick">${btns}</div>` : '<div class="muted">ร้านนี้ยังไม่มีรายชื่อ — ให้ผู้จัดการเพิ่มชื่อก่อน หรือแตะ "ไม่เจอชื่อ" ด้านล่าง</div>'}
+    <div class="card">${brLine}${btns ? `<div class="pick">${btns}</div>` : `<div class="muted">${brOn ? 'สาขานี้ยังไม่มีรายชื่อ' : 'ร้านนี้ยังไม่มีรายชื่อ'} — แตะ "ไม่เจอชื่อ" ด้านล่างเพื่อลงทะเบียนใหม่</div>`}
       ${regPick ? codeBox : ''}
       ${taken ? `<div class="note warn">ชื่อ ${esc(regPick)} เป็นเจ้าของร้าน · ส่งคำขอย้ายมาเครื่องนี้ แล้วให้แอดมินกดอนุมัติ</div>` : ''}
       ${moving ? `<div class="note warn">ชื่อ ${esc(regPick)} ผูกกับเครื่องอื่นอยู่ · ใส่รหัสร้านแล้วจะย้ายมาเครื่องนี้ (เครื่องเดิมใช้ไม่ได้)</div>` : ''}</div>
     <button class="btn" id="rgGo" ${regPick && !sending ? '' : 'disabled'}>${sending ? 'กำลังส่ง… ⏳' : !regPick ? 'แตะชื่อของคุณก่อน' : taken ? 'ขอย้ายเครื่องมาที่นี่' : 'ใช่ ฉันคือ ' + esc(regPick)}</button>
     <div class="center"><button class="small-btn ghost" id="rgNew" style="margin-top:8px">ไม่เจอชื่อ? ลงทะเบียนใหม่</button></div>
-    ${joinMode ? '<div class="gap"></div><button class="btn quiet" id="rgCancel">กลับหน้าผู้จัดการ</button>' : ''}
+    ${joinMode ? '<div class="gap"></div><button class="btn quiet" id="rgCancel">กลับหน้าผู้จัดการ</button>' : '<div class="gap"></div>' + ownBtn('rgOwn')}
     ${uidLine}${appFoot()}`;
+  const rgo = document.getElementById('rgOwn'); if (rgo) rgo.onclick = () => { ownMode = true; render(); window.scrollTo(0, 0); };
   const rcode = document.getElementById('rgCode');
   if (rcode) rcode.oninput = () => { regCode = rcode.value; };
   const ru = document.getElementById('rgUid');
   if (ru) ru.onclick = () => copyText(S.uid);
+  const bre2 = document.getElementById('rgBrRe'); if (bre2) bre2.onclick = () => { regBr = null; regPick = ''; render(); };
   const rc = document.getElementById('rgCancel');
   if (rc) rc.onclick = () => { joinMode = false; regPick = ''; render(); };
   app.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { regPick = b.dataset.n; render(); const c = document.getElementById('rgCode'); if (c) c.focus(); });
@@ -1101,9 +1132,34 @@ function renderRegister() {
     if (!regPick) return;
     if (!code) return toast('ใส่รหัสร้าน 4 ตัวด้วยนะ', 'bad');
     const a = taken ? 'claimReq' : 'relink';
-    const p = act(a, { name: regPick, code });
+    const p = act(a, Object.assign({ name: regPick, code }, a === 'relink' && brOn ? { branch: regBr } : {}));
     render();                                     // ปุ่มขึ้น "กำลังส่ง…" ทันที
     p.then(res => { if (res && res.ok && a === 'claimReq') { regRe = false; window.scrollTo(0, 0); } });
+  };
+}
+
+/** รอบ D-1: 👑 ทางเข้าโหมดเจ้าของ — ใส่รหัสเจ้าของ (แอดมินตั้งให้) แล้วบัญชี LINE นี้เป็นเจ้าของร้านทันที */
+function ownBtn(id) { return `<button class="btn quiet" id="${id}" style="margin:0">👑 เข้าโหมดเจ้าของ<small>สำหรับเจ้าของร้านเท่านั้น · ต้องใส่รหัสเจ้าของ</small></button>`; }
+function renderOwnerEnter() {
+  queueMicrotask(tutHook);
+  document.getElementById('tabs').hidden = true;
+  document.getElementById('date').hidden = true;
+  document.getElementById('who').textContent = 'โหมดเจ้าของ';
+  const app = document.getElementById('app'), sending = !!busy.ownerEnter;
+  app.innerHTML = `<div class="card hero"><div class="hm">${nongSvg('wink', 110)}</div><h2 style="margin:6px 0 0">👑 เข้าโหมดเจ้าของ</h2>
+      <div class="muted">ใส่รหัสเจ้าของที่ได้จากแอดมิน · เข้าแล้วบัญชี LINE นี้เป็นเจ้าของร้าน</div></div>
+    <div class="card"><div class="field" style="margin:0"><label for="owPass">รหัสเจ้าของ</label>
+      <input id="owPass" type="password" autocomplete="current-password" maxlength="40"></div>
+      <div class="note warn" style="margin-top:10px">ถ้าบัญชีนี้ผูกกับชื่ออื่นอยู่ ชื่อนั้นจะกลับไปรอผูกเครื่องใหม่ · ใส่ผิด 5 ครั้ง ต้องรอ 1 ชั่วโมง</div></div>
+    <button class="btn" id="owGo" ${sending ? 'disabled' : ''}>${sending ? 'กำลังส่ง… ⏳' : 'เข้าโหมดเจ้าของ'}</button>
+    <div class="gap"></div><button class="btn quiet" id="owBack">ย้อนกลับ</button>${appFoot()}`;
+  document.getElementById('owBack').onclick = () => { ownMode = false; render(); };
+  document.getElementById('owGo').onclick = () => {
+    const pass = document.getElementById('owPass').value;
+    if (!pass) return toast('ใส่รหัสเจ้าของก่อนนะ', 'bad');
+    const p = act('ownerEnter', { pass });
+    render();                                       // ปุ่มขึ้น "กำลังส่ง…" ทันที (ช่องรหัสว่าง ไม่เก็บรหัสไว้ในหน้า)
+    p.then(res => { if (res && res.ok) { ownMode = false; regPick = ''; regBr = null; if (S && S.me && S.me.boss) { tab = 'boss'; bossTab = 'home'; bossCache = {}; } render(); if (tab === 'boss') loadBoss(); window.scrollTo(0, 0); } else render(); });
   };
 }
 
@@ -1729,8 +1785,9 @@ function renderAudit() {
   const other = auditPeriod === 0 ? -1 : 0;
   document.getElementById('app').innerHTML =
     `<div class="row" style="justify-content:space-between;flex-wrap:nowrap;margin-bottom:10px"><h2 style="margin:0;font-family:var(--display)">${auditPeriod === 0 ? 'งวดนี้' : 'งวดก่อน'}</h2>${moreBtn('audit')}</div>` +
-    moreBox('audit', `<button class="btn quiet" data-p="${other}" style="margin:0">ดู${other === -1 ? 'งวดก่อน' : 'งวดนี้'}</button>`) + body;
+    moreBox('audit', `<button class="btn quiet" data-p="${other}" style="margin:0">ดู${other === -1 ? 'งวดก่อน' : 'งวดนี้'}</button>` + (S.me && !S.me.owner ? '<div class="gap"></div>' + ownBtn('auOwn') : '')) + body;
   document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { moreOpen = ''; auditPeriod = +b.dataset.p; auditData = null; renderAudit(); loadAudit(); });
+  const auo = document.getElementById('auOwn'); if (auo) auo.onclick = () => { moreOpen = ''; ownMode = true; render(); window.scrollTo(0, 0); };
   tutHook();
 }
 
@@ -1809,14 +1866,25 @@ function bossHomeHtml(r) {
   const branches = Array.from(new Set(rows.map(x => x.branch).filter(Boolean)));
   if (homeBranch && branches.indexOf(homeBranch) < 0) homeBranch = '';
   const v = homeBranch ? rows.filter(x => x.branch === homeBranch) : rows;
-  const on = v.filter(x => x.status === ST_WORK), wait = v.filter(x => x.status === 'ยังไม่มา'), bad = v.filter(x => x.status === 'ขาดงาน');
-  const done = v.length - on.length - wait.length - bad.length;
+  const on = v.filter(x => x.status === ST_WORK), wait = v.filter(x => x.status === 'ยังไม่มา'), bad = v.filter(x => x.status === 'ขาดงาน'), lv = v.filter(x => x.status === 'ลา');
+  const done = v.length - on.length - wait.length - bad.length - lv.length;
   const pend = (bossCache.leaves || {}).todo || 0;
   const chip = (n, t, c) => `<div style="flex:1;min-width:70px;text-align:center"><div style="font-size:30px;font-weight:700;color:${c}">${n}</div><div class="muted" style="font-size:15px">${t}</div></div>`;
   const nm = a => a.length ? a.map(x => esc(x.name) + (x.branch && !homeBranch ? ` <span class="muted">(${esc(x.branch)})</span>` : '')).join(' · ') : '–';
+  // รอบ D-1: ดู "ทุกสาขา" = การ์ดของทุกสาขาในหน้าเดียว (มา · ยังไม่มา · ลา · ขาด + ชื่อ)
+  const brCards = branches.length > 1 && !homeBranch ? branches.map(b => {
+    const x = rows.filter(y => y.branch === b), c = t => x.filter(y => y.status === t);
+    const w = x.filter(y => y.status === ST_WORK), nw = c('ยังไม่มา'), l = c('ลา'), ab = c('ขาดงาน');
+    return `<div class="card" data-brc="${esc(b)}"><div class="row" style="flex-wrap:nowrap"><b style="flex:1">🏬 ${esc(b)}</b><span class="muted">${x.length} คน</span></div>
+      <div class="row" style="flex-wrap:nowrap;gap:4px;margin-top:6px">${chip(w.length, 'มาแล้ว', 'var(--ok,#2e7d32)')}${chip(nw.length, 'ยังไม่มา', 'var(--brand)')}${chip(l.length, 'ลา', 'inherit')}${chip(ab.length, 'ขาด', 'var(--bad)')}</div>
+      ${nw.length ? `<div class="muted" style="margin-top:6px;font-size:16px">⏳ ${nw.map(y => esc(y.name)).join(' · ')}</div>` : ''}
+      ${l.length ? `<div class="muted" style="margin-top:4px;font-size:16px">🏖 ${l.map(y => esc(y.name) + (y.leave ? ' (' + esc(y.leave) + ')' : '')).join(' · ')}</div>` : ''}</div>`;
+  }).join('') : '';
   return `${branches.length && !S.me.scope ? `<div class="field" style="margin:0 0 10px"><label for="hbSel">ดูสาขา</label><select id="hbSel"><option value="">ทุกสาขา</option>${branches.map(b => `<option value="${esc(b)}"${b === homeBranch ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select></div>` : ''}
     <div class="card"><h2 style="margin:0 0 8px">${esc(r.label)}</h2>
-      <div class="row" style="flex-wrap:nowrap;gap:4px">${chip(on.length, 'กำลังทำงาน', 'var(--ok,#2e7d32)')}${chip(wait.length, 'ยังไม่มา', 'var(--brand)')}${chip(done, 'เลิกแล้ว', 'inherit')}${chip(bad.length, 'ขาด', 'var(--bad)')}</div></div>
+      <div class="row" style="flex-wrap:nowrap;gap:4px">${chip(on.length, 'กำลังทำงาน', 'var(--ok,#2e7d32)')}${chip(wait.length, 'ยังไม่มา', 'var(--brand)')}${chip(done, 'เลิกแล้ว', 'inherit')}${chip(bad.length, 'ขาด', 'var(--bad)')}</div>
+      ${lv.length ? `<div class="muted" style="margin-top:6px;font-size:16px">🏖 ลาวันนี้ ${lv.length} คน</div>` : ''}</div>
+    ${brCards}
     <div class="card"><b>⏳ ยังไม่มา</b><div class="muted" style="margin-top:6px;font-size:17px">${nm(wait)}</div></div>
     <div class="card"><b>🟢 กำลังทำงาน</b><div class="muted" style="margin-top:6px;font-size:17px">${nm(on)}</div></div>
     <div class="card"><b>เมนูลัด</b>
@@ -1826,12 +1894,23 @@ function bossHomeHtml(r) {
 }
 
 function bossTodayHtml(r) {
-  const items = r.rows.map(x => {
-    const tag = x.status !== ST_WORK ? `<span class="pill ${x.status === 'ยังไม่มา' ? '' : 'bad'}">${esc(x.status)}</span>` :
+  // รอบ D-1: หลายสาขา → เรียงตามสาขา มีหัวสาขาบอกจำนวน
+  const brs = Array.from(new Set(r.rows.map(x => x.branch).filter(Boolean)));
+  const grouped = brs.length > 1 ? brs.reduce((a, b) => a.concat(r.rows.filter(x => x.branch === b)), []).concat(r.rows.filter(x => !x.branch)) : r.rows;
+  let lastBr = null;
+  const items = grouped.map(x => {
+    let head = '';
+    if (brs.length > 1 && x.branch !== lastBr) {
+      lastBr = x.branch;
+      const g = r.rows.filter(y => y.branch === x.branch), n = t => g.filter(y => y.status === t).length;
+      head = `<div data-brh="${esc(x.branch)}" style="padding:10px 0 4px;border-bottom:2px solid var(--line)"><b>🏬 ${esc(x.branch || '–')}</b>
+        <span class="muted" style="font-size:15px"> · มา ${n(ST_WORK)} · ยังไม่มา ${n('ยังไม่มา')} · ลา ${n('ลา')}${n('ขาดงาน') ? ' · ขาด ' + n('ขาดงาน') : ''}</span></div>`;
+    }
+    const tag = x.status !== ST_WORK ? `<span class="pill ${x.status === 'ยังไม่มา' || x.status === 'ลา' ? '' : 'bad'}">${esc(x.status === 'ลา' && x.leave ? 'ลา · ' + x.leave : x.status)}</span>` :
                 x.early ? '<span class="pill warn">กลับก่อน</span>' : !x.ot ? '<span class="pill">ครัว</span>' : '';
     const late = x.late || x.fine ? ` · <span style="color:var(--bad)">สาย ${x.late} น. −${baht(x.fine)}</span>` : '';
     const amt = x.ot && x.status === ST_WORK ? `${baht(x.money)}<small>OT ${x.rounds} รอบ</small>` : '<small>–</small>';
-    return `<div class="item" style="flex-wrap:wrap"><div class="main"><div class="name">${esc(x.name)} ${tag}${x.branch ? ` <span class="pill blue">${esc(x.branch)}</span>` : ''}</div>
+    return head + `<div class="item" style="flex-wrap:wrap"><div class="main"><div class="name">${esc(x.name)} ${tag}${x.branch && brs.length < 2 ? ` <span class="pill blue">${esc(x.branch)}</span>` : ''}</div>
       <div class="sub num">${esc(x.in || '–')} → ${esc(x.out || (x.status === ST_WORK ? 'ยังอยู่' : '–'))}${late}</div></div>
       <div class="amt">${amt}</div>
       ${x.photo ? `<button class="small-btn ghost" data-ph="${esc(x.photo)}" aria-label="ดูรูปเข้างานของ ${esc(x.name)}">📸${x.cam === 'กล้องเครื่อง' ? '<small>เครื่อง</small>' : ''}</button>` : ''}
@@ -2859,6 +2938,9 @@ function renderAdmShop(app) {
       ${r.gps ? `<div class="card"><h2>ตำแหน่งร้าน</h2>${locBox('al', r.gps, admLocBusy)}</div>` : ''}
       <div class="card"><h2>📧 ไฟล์ร้านไป Drive เจ้าของ</h2><div class="muted" style="font-size:16px">${r.ownerEmail ? 'ส่งให้ ' + esc(r.ownerEmail) + ' แล้ว · ส่งซ้ำได้' : 'แชร์ไฟล์ชีตร้าน (และรูปเข้างาน) ให้ Gmail ของเจ้าของ'}</div>
         <div class="row" style="margin-top:8px"><input id="sMail" type="email" inputmode="email" value="${esc(r.ownerEmail || '')}" placeholder="owner@gmail.com" style="flex:1"><button class="small-btn" id="sMailGo">ส่ง</button></div></div>
+      <div class="card"><h2>👑 รหัสเจ้าของ</h2><div class="muted" style="font-size:16px">${r.ownerPassSet ? 'ตั้งไว้แล้ว · ตั้งใหม่ได้ (รหัสเดิมใช้ไม่ได้ทันที)' : 'ยังไม่ตั้ง · เจ้าของใส่รหัสนี้ที่ปุ่ม "👑 เข้าโหมดเจ้าของ" ในแอป'}</div>
+        <div class="row" style="margin-top:8px"><input id="sOwnPass" type="password" autocomplete="new-password" maxlength="40" placeholder="อย่างน้อย 6 ตัว" style="flex:1"><button class="small-btn" id="sOwnPassGo">ตั้ง</button></div>
+        ${r.ownerPassSet ? `<button class="small-btn ghost" id="sOwnPassOff" style="margin-top:8px">${armed === 'sOwnPassOff' ? 'แตะอีกครั้ง ยกเลิกรหัส' : 'ยกเลิกรหัส (ปิดทางเข้า)'}</button>` : ''}</div>
       <div class="card"><h2>การใช้งาน</h2>
       <button class="btn quiet${armed === 'sClose' ? ' confirm' : ''}" id="sClose" style="margin:0">${armed === 'sClose' ? 'แตะอีกครั้ง ยืนยัน' : closed ? 'เปิดใช้งานร้านอีกครั้ง' : 'ปิดการใช้งานร้าน'}<small>${closed ? 'พนักงานกลับมาใช้ได้ทันที' : 'พนักงานร้านนี้จะใช้ไม่ได้ (ข้อมูลยังอยู่)'}</small></button></div>`)}
     <div class="gap"></div>
@@ -2891,6 +2973,8 @@ function renderAdmShop(app) {
     async b => { const res = await act('adminSetShop', { shop: sh.id, shifts: b }); if (res && res.ok) { moreOpen = 'as'; loadAdmin(); } return res && res.ok; });
   app.querySelectorAll('[data-eu]').forEach(b => b.onclick = () => twoTap('eu' + b.dataset.eu, () => edit({ op: 'unbind', name: r.staff[+b.dataset.eu].name })));
   app.querySelectorAll('[data-el]').forEach(b => b.onclick = () => twoTap('el' + b.dataset.el, () => { const e = r.staff[+b.dataset.el]; edit({ op: e.left ? 'back' : 'leave', name: e.name }); }));
+  if ($('sOwnPassGo')) $('sOwnPassGo').onclick = async () => { const v = $('sOwnPass').value; if (v.length < 6) return toast('รหัสต้องอย่างน้อย 6 ตัว', 'bad'); $('sOwnPass').value = ''; const res = await act('adminSetShop', { shop: sh.id, ownerPass: v }); if (res && res.ok) loadAdmin(); };
+  if ($('sOwnPassOff')) $('sOwnPassOff').onclick = () => twoTap('sOwnPassOff', async () => { const res = await act('adminSetShop', { shop: sh.id, ownerPass: '' }); if (res && res.ok) loadAdmin(); });
   if ($('sMailGo')) $('sMailGo').onclick = async () => { const res = await act('adminSetShop', { shop: sh.id, ownerEmail: $('sMail').value.trim() }); if (res && res.ok) loadAdmin(); };
   if ($('sUntilGo')) $('sUntilGo').onclick = async () => { const res = await act('adminSetShop', { shop: sh.id, until: $('sUntil').value }); if (res && res.ok) loadAdmin(); };
   if ($('sClose')) $('sClose').onclick = () => twoTap('sClose', async () => { const res = await act('adminSetShop', { shop: sh.id, status: closed ? 'ใช้งาน' : 'ปิด' }); if (res && res.ok) loadAdmin(); });
@@ -2982,6 +3066,7 @@ var LESSONS = {
     { say: 'นี่คือหน้าแรกของเจ้าของ/ผู้จัดการน้า~ ดูทั้งร้านได้ในหน้าเดียว', sub: T_IN, next: 'เริ่มเลย' },
     { sel: '#app .card .row', mood: 'search', say: 'ตัวเลขนี้คือคนกำลังทำงาน ยังไม่มา เลิกแล้ว และขาด ของวันนี้', next: 'เข้าใจแล้ว' },   // รอบ C-2: เดิมไม่มีปุ่มไปต่อ บทค้าง
     { sel: '#hbSel', opt: 1, mood: 'wink', say: 'มีหลายสาขา เลือกดูทีละสาขาตรงนี้ได้', sub: 'ถ้าร้านมีสาขาเดียว ช่องนี้จะไม่ขึ้น', next: 'เข้าใจแล้ว' },
+    { sel: '#app [data-brc]', opt: 1, nw: 'h', mood: 'search', say: 'ตอนเลือก "ทุกสาขา" ทุกสาขาอยู่ในหน้านี้เลย', sub: 'แต่ละการ์ด = 1 สาขา บอกว่าใครยังไม่มา ใครลา', next: 'เข้าใจแล้ว' },
     { sel: '#app [data-go="leaves"]', mood: 'happy', say: 'ปุ่มลัดไปหน้าใบลา ถ้ามีใบรออนุมัติ จะมีตัวเลขบอก', next: 'เข้าใจแล้ว' }].concat(BOSS_HELP, [
     END('เย้~ รู้จักหน้าภาพรวมแล้ว!')]) },
   'boss.today': { title: 'หน้าผู้จัดการ', keys: ['boss.today', 'audit'], ok: () => !!S.me.boss, steps: [
@@ -3006,7 +3091,7 @@ var LESSONS = {
     { sel: '#app [data-lvc]', opt: 1, nw: 'g', when: CO, mood: 'search', say: 'แต่ละใบมีเหตุผลการลา · ลาป่วยบอกสถานะใบรับรองแพทย์',
       sub: 'ป้าย ⛔ = ขอลาในวันห้าม ต้องตัดสินเอง · ใบรับรองเกินกำหนด = วันนั้นไม่ได้เงิน', next: 'เข้าใจแล้ว' },
     { sel: '#app .card .note', when: () => !CO(), mood: 'search', say: 'ระบบนับแรงให้แล้ว ผู้จัดการแค่ดูว่าถูกไหม', sub: 'ติ๊กให้ครบก่อนปิดงวด', next: 'เข้าใจแล้ว' },
-    { nw: 'g', when: () => CO() && !S.me.canDecide, mood: 'sweat', say: 'ผู้จัดการสาขาดูใบลาได้ แต่อนุมัติไม่ได้น้า',
+    { nw: 'g', when: () => CO() && !S.me.canDecide, mood: 'sweat', say: 'ตำแหน่งของคุณดูใบลาได้ แต่อนุมัติไม่ได้น้า',
       sub: 'เจ้าของหรือผู้จัดการบริษัทเป็นคนตัดสิน ผลขึ้นในกลุ่มไลน์', next: 'เข้าใจแล้ว' },
     { sel: '#app [data-ok]', tap: 1, when: () => !CO() || !!S.me.canDecide, mood: 'wink', say: () => CO() ? 'ใบนี้โอเค แตะ "✔️ อนุมัติ"' : 'ใบนี้ถูกต้อง แตะ "✔️ ถูกต้อง"',
       sub: () => CO() ? 'ผลขึ้นในกลุ่มไลน์ทันที ทั้งอนุมัติและไม่อนุมัติ' : '' },
@@ -3020,8 +3105,8 @@ var LESSONS = {
     { sel: '#app [id^="sal"]', opt: 1, nw: 'g', mood: 'search', say: 'คนรับเงินเดือน ใส่ยอดต่อเดือนช่องนี้', sub: '0 = รับรายวันตามช่องด้านบน', next: 'เข้าใจแล้ว' },
     { sel: '#app [data-ft]', opt: 1, nw: 'g', mood: 'happy', say: '"เวลาอิสระ" = เข้างานเวลาไหนก็ได้ ไม่นับสาย ไม่คิด OT', sub: 'เหมาะกับพนักงานออฟฟิศ · แตะเพื่อเปิด/ปิด', next: 'เข้าใจแล้ว' },
     { sel: '#app [data-role]', opt: 1, when: () => !CO(), mood: 'search', say: '"ตั้งเป็นผู้จัดการ" = ให้คนนั้นแก้เวลาและติ๊กใบลาได้', sub: 'แตะอีกครั้งเพื่อถอดได้', next: 'เข้าใจแล้ว' },
-    { sel: '#app [data-rl]', opt: 1, nw: 'g', when: CO, mood: 'search', say: 'เลือกตำแหน่ง: ผู้จัดการบริษัท = อนุมัติลา · ผู้จัดการสาขา = ดูแลสาขาตัวเอง · ฝ่ายบัญชี = เห็นเงิน',
-      sub: 'ผู้จัดการสาขาอนุมัติลาไม่ได้', next: 'เข้าใจแล้ว' },
+    { sel: '#app [data-rl]', opt: 1, nw: 'g', when: CO, mood: 'search', say: 'เลือกตำแหน่ง: ผู้จัดการบริษัท = อนุมัติลา ดูทุกสาขา · ฝ่ายบัญชี = เห็นเงิน · ผู้จัดการสาขา = ป้ายตำแหน่ง',
+      sub: 'ผู้จัดการสาขาใช้งานเหมือนพนักงาน · คนลงทะเบียนเองเลือกตำแหน่งเองได้ ตรวจรายชื่อตรงนี้', next: 'เข้าใจแล้ว' },
     { sel: '#app [data-ebr]', opt: 1, nw: 'g', mood: 'happy', say: 'สาขาประจำของแต่ละคน ใช้คิดสายและแยกรายงาน', next: 'เข้าใจแล้ว' },
     { sel: '#brAdd', opt: 1, mood: 'happy', say: 'มีหลายสาขา แตะ "เพิ่มสาขา" แล้วตั้งตำแหน่งของสาขานั้น', next: 'เข้าใจแล้ว' },
     { sel: '#app [data-more="set"]', tap: 1, mood: 'wink', say: 'รอบจ่าย กะ และตั้งค่าอื่นๆ อยู่ในปุ่มนี้ แตะเลย' },
@@ -3039,8 +3124,10 @@ var LESSONS = {
     END('เย้~ ปิดงวดเป็นแล้ว!')] },
   reg: { title: 'ลงทะเบียน', keys: ['reg'], unreg: 1, ok: () => !!S && !S.registered, steps: [
     { say: 'สวัสดีน้า~ ครั้งแรกต้องบอกแอปก่อนว่าคุณคือใคร', sub: 'นี่เป็นการฝึก รายชื่อเป็นตัวอย่าง ยังไม่ผูกจริง', next: 'เริ่มเลย' },
+    { sel: '#app [data-rb]', tap: 1, opt: 1, nw: 'h', mood: 'wink', say: 'ร้านนี้มีหลายสาขา แตะสาขาที่คุณทำงานก่อน', sub: 'แล้วจะเห็นเฉพาะชื่อคนในสาขานั้น หาง่ายขึ้น' },
     { sel: '#rgNew', opt: 1, nw: 'g', mood: 'search', say: 'ไม่เจอชื่อตัวเองในรายชื่อ แตะ "ลงทะเบียนใหม่" ตรงนี้',
-      sub: 'ใส่ชื่อเล่นคำเดียวกับรหัส 4 ตัว · ตอนนี้ฝึกแตะชื่อตัวอย่างก่อน', next: 'เข้าใจแล้ว' },
+      sub: 'ใส่ชื่อเล่นคำเดียว เลือกหน้าที่ของตัวเอง แล้วใส่รหัส 4 ตัว · ตอนนี้ฝึกแตะชื่อตัวอย่างก่อน', next: 'เข้าใจแล้ว' },
+    { sel: '#rgOwn', opt: 1, nw: 'h', mood: 'happy', say: 'เจ้าของร้าน แตะ "👑 เข้าโหมดเจ้าของ" แล้วใส่รหัสเจ้าของ', sub: 'รหัสได้จากแอดมิน · พนักงานไม่ต้องแตะปุ่มนี้', next: 'เข้าใจแล้ว' },
     { sel: '#app .pick [data-n]', tap: 1, mood: 'wink', say: 'แตะชื่อของตัวเอง', sub: 'ของจริงจะเห็นชื่อพนักงานในร้าน · ไม่เจอชื่อ แตะ "ลงทะเบียนใหม่" ด้านล่าง' },
     { sel: '#rgCode', type: 1, mood: 'search', say: 'ใส่รหัส 4 ตัวของร้าน', sub: 'ขอรหัสจากเจ้าของหรือผู้จัดการ · ในโหมดฝึกพิมพ์เลขอะไรก็ได้' },
     { sel: '#rgGo', tap: 1, mood: 'happy', say: 'แตะปุ่มด้านล่างเพื่อยืนยัน' },
@@ -3111,7 +3198,7 @@ function tutSync() {   // หลังได้ข้อมูลสดจาก
   tutHook();                                           // ข้อมูลสดมาแล้ว: หน้านี้ยังไม่เคยเรียน → เริ่มสอน
 }
 var tutPage = () => tab === 'admin' ? 'adm.' + (adm.view === 'wizard' || adm.view === 'done' ? 'wz' : adm.view) :
-  !S ? (NO_SHOP && !NO_SHOP.locked ? 'noshop' : '') : !S.registered ? (regMode || S.claim ? '' : 'reg') : joinMode ? '' : tab === 'boss' ? 'boss.' + bossTab : tab;
+  !S ? (NO_SHOP && !NO_SHOP.locked ? 'noshop' : '') : ownMode ? '' : !S.registered ? (regMode || S.claim ? '' : 'reg') : joinMode ? '' : tab === 'boss' ? 'boss.' + bossTab : tab;
 
 /** เรียกท้ายการวาดทุกหน้า: ใส่ปุ่ม 🎓 + เปิดหน้านี้ครั้งแรก = สอนเอง */
 // ---------- ผูกกลุ่มจากปุ่มของบอท (ลิงก์ ?bind=1 ในข้อความทักทายตอนบอทเข้ากลุ่มใหม่) ----------
@@ -3317,7 +3404,7 @@ function startTut(k, auto, news) {
   clearTimeout(tutWait); tutWait = null;
   TUT_GEN++;
   REAL = { S, tab, bossTab, bossCache, myText, auditData, auditPeriod, leaveSel: leaveSel.slice(), leaveType, bossOpen, mgReason, bossDate, shiftSel, pendingShare, scroll: window.scrollY,
-    adm: JSON.parse(JSON.stringify(adm)), admData, admOpen, wz: JSON.parse(JSON.stringify(wz)), regMode, regPick, regCode, regRe, NO_SHOP, lvWhy };
+    adm: JSON.parse(JSON.stringify(adm)), admData, admOpen, wz: JSON.parse(JSON.stringify(wz)), regMode, regPick, regCode, regRe, regBr, regRole, NO_SHOP, lvWhy };
   PRACTICE = practiceData(L0);
   TUT_AUTO = !!auto;
   if (!L0.bare) S = JSON.parse(JSON.stringify(PRACTICE.S));
@@ -3344,7 +3431,7 @@ function endTut(done) {
   S = R.S; tab = R.tab; bossTab = R.bossTab; bossCache = R.bossCache; myText = R.myText; auditData = R.auditData; auditPeriod = R.auditPeriod;
   leaveSel = R.leaveSel; leaveType = R.leaveType; bossOpen = R.bossOpen; mgReason = R.mgReason; bossDate = R.bossDate; shiftSel = R.shiftSel;
   pendingShare = R.pendingShare; armed = ''; moreOpen = ''; lvWhy = R.lvWhy || '';
-  adm = R.adm; admData = R.admData; admOpen = R.admOpen; wz = R.wz; regMode = R.regMode; regPick = R.regPick; regCode = R.regCode; regRe = R.regRe; NO_SHOP = R.NO_SHOP;
+  adm = R.adm; admData = R.admData; admOpen = R.admOpen; wz = R.wz; regMode = R.regMode; regPick = R.regPick; regCode = R.regCode; regRe = R.regRe; regBr = R.regBr; regRole = R.regRole; NO_SHOP = R.NO_SHOP;
   document.getElementById('tut').hidden = true;
   tutMark((done ? L.keys : [TUT.k]).concat(tutNewKeys(TUT.k)));   // ข้าม = หน้านี้ไม่สอนเองอีก (กด 🎓 ฝึกได้เสมอ) · ของใหม่ก็นับว่าเห็นแล้ว
   if (!S && tab !== 'admin') renderNoShop(); else render();
