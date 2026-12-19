@@ -367,7 +367,7 @@ const MON = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','ม�
 const MON_FULL = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 
 let S = null;            // สถานะล่าสุดจากเซิร์ฟเวอร์
-const APP_V = '2026-12-19e';
+const APP_V = '2026-12-19f';
 const KS = ':' + String(API_URL).slice(-24);   // ต่อท้ายคีย์ localStorage ทุกตัว กันชนกับระบบอื่นที่ใช้โดเมน github.io เดียวกัน
 const LK = 'kp.liff:' + String(API_URL).slice(-24);   // คีย์จำ LIFF ID แยกตามระบบ   // รุ่นหน้าแอป — ขึ้นท้ายจอ ไว้เช็คว่าอัปไฟล์ใหม่ขึ้น GitHub แล้วจริง (แก้ทุกครั้งที่ปล่อยรุ่นใหม่)
 /** ป้ายท้ายจอ: รุ่นหน้าแอป + เปิดจากที่ไหน (กลุ่ม = กดเข้างานแล้วแจ้งกลุ่มเองได้) */
@@ -1826,6 +1826,7 @@ function bossTodayHtml(r) {
       <div class="row"><input type="time" id="rcTime" value="${esc(r.closed ? r.closed.hm : '02:00')}" style="flex:1">
       <button class="small-btn" id="rcGo">${armed === 'reclose' ? 'แตะอีกครั้ง' : 'บันทึก'}</button></div></div>`) +
     (r.oldPhotos ? `<div class="field" style="margin:12px 0 0"><span class="lb">📸 รูปเข้างานของงวดที่ปิดแล้ว ${r.oldPhotos} รูป</span>
+      ${r.photoKeep ? `<div class="muted" style="font-size:14px;margin:2px 0 6px">🗓 ลบเองอัตโนมัติ ${r.photoKeep} วันหลังปิดงวด</div>` : ''}
       <button class="small-btn red" id="phPurge" style="width:100%">${armed === 'phPurge' ? 'แตะอีกครั้ง ลบเลย' : 'ลบรูปงวดที่ปิดแล้ว'}</button></div>` : '');
   return `
     <div class="card"><div class="row" style="flex-wrap:nowrap"><div style="flex:1;min-width:0"><h2 style="margin:0">${esc(r.label)}</h2>
