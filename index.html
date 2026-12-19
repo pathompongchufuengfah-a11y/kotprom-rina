@@ -362,7 +362,7 @@ const MON = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','ม�
 const MON_FULL = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 
 let S = null;            // สถานะล่าสุดจากเซิร์ฟเวอร์
-const APP_V = '2026-12-18h';
+const APP_V = '2026-12-19a';
 const KS = ':' + String(API_URL).slice(-24);   // ต่อท้ายคีย์ localStorage ทุกตัว กันชนกับระบบอื่นที่ใช้โดเมน github.io เดียวกัน
 const LK = 'kp.liff:' + String(API_URL).slice(-24);   // คีย์จำ LIFF ID แยกตามระบบ   // รุ่นหน้าแอป — ขึ้นท้ายจอ ไว้เช็คว่าอัปไฟล์ใหม่ขึ้น GitHub แล้วจริง (แก้ทุกครั้งที่ปล่อยรุ่นใหม่)
 /** ป้ายท้ายจอ: รุ่นหน้าแอป + เปิดจากที่ไหน (กลุ่ม = กดเข้างานแล้วแจ้งกลุ่มเองได้) */
@@ -577,11 +577,25 @@ async function refresh(first) {
     if (!j.ok) throw new Error(j.error || 'โหลดไม่สำเร็จ');
     NO_SHOP = null;
     setState(j);
-    if (!PRACTICE) { bindHook(); tutSync(); }
+    if (!PRACTICE) { bindHook(); tutSync(); prefetchTabs(); }
   } catch (e) {
     if (first) fatal('โหลดข้อมูลไม่สำเร็จ: ' + e.message + '\nลองปิดแล้วเปิดใหม่');
     else toast('⚠️ เน็ตไม่เสถียร — ตัวเลขอาจยังไม่อัปเดต', 'warn');
   }
+}
+
+/** โหลดหน้าที่มักเปิดต่อไว้ล่วงหน้าเงียบๆ (ครั้งเดียวต่อรอบเปิดแอป) ให้แตะแท็บแล้วเห็นทันที · ไม่ทำในโหมดฝึก/ปิดปรับปรุง */
+let prefetched = false;
+function prefetchTabs() {
+  if (prefetched || PRACTICE || !S || !S.registered) return;
+  prefetched = true;
+  setTimeout(async () => {
+    try {
+      if (S.me && S.me.boss && !S.me.noClock) { await sleep(300); if (!bossCache.home && !S.maint) { const r = await api('bossToday', { date: bossDate }); if (r && r.ok && !PRACTICE) { bossCache.home = r; bossCache.today = r; } } }
+      if (S.me && !S.me.noClock && !myText) { const r = await api('my'); if (r && r.ok && !PRACTICE && !myText) myText = r.text || ''; }
+      if (S.me && !auditData) { const r = await api('audit', { period: auditPeriod }); if (r && r.ok && !PRACTICE && !auditData) auditData = r; }
+    } catch (e) {}
+  }, 1500);
 }
 
 function setState(j) {
@@ -1796,6 +1810,8 @@ function bossSetHtml(r) {
       ${[''].concat(r.branches.map(b => b.name)).map(b => `<option value="${esc(b)}" ${(e.branch || '') === b ? 'selected' : ''}>${esc(b || r.mainName)}</option>`).join('')}</select></div>` : ''}
     <div class="row" style="width:100%"><input type="number" id="w${i}" value="${e.wage}" style="width:110px"><span class="muted">บ./วัน</span>
       <button class="small-btn ghost" data-wage="${i}">บันทึก</button>
+      ${e.salary !== undefined && !e.owner ? `<span style="flex-basis:100%;height:0"></span><input type="number" id="sal${i}" value="${e.salary || 0}" min="0" style="width:110px" aria-label="เงินเดือนของ ${esc(e.name)}"><span class="muted">บ./เดือน (0 = รายวัน)</span><button class="small-btn ghost" data-sal="${i}">บันทึก</button>
+        <button class="small-btn ${e.freeTime ? '' : 'ghost'}" data-ft="${i}">${e.freeTime ? '⏰ เวลาอิสระ: เปิด' : 'เวลาอิสระ: ปิด'}</button>` : ''}
       ${e.owner ? '' : (S.leaveCfg || {}).company ? `<select data-rl="${i}" style="flex:1" aria-label="ตำแหน่งของ ${esc(e.name)}">${[['', 'พนักงาน'], ['ผู้จัดการบริษัท', 'ผู้จัดการบริษัท (อนุมัติลา)'], ['ผู้จัดการสาขา', 'ผู้จัดการสาขา'], ['ผู้จัดการ', 'ผู้จัดการ (แบบเดิม)'], ['ฝ่ายบัญชี', 'ฝ่ายบัญชี']].map(o => `<option value="${o[0]}" ${(e.companyMgr ? 'ผู้จัดการบริษัท' : e.branchMgr ? 'ผู้จัดการสาขา' : e.acct ? 'ฝ่ายบัญชี' : e.manager ? 'ผู้จัดการ' : '') === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>` : `<button class="small-btn ${e.manager ? 'ghost' : ''}" data-role="${i}">${e.manager ? 'ถอดผู้จัดการ' : 'ตั้งเป็นผู้จัดการ'}</button> <button class="small-btn ${e.acct ? 'ghost' : ''}" data-acct="${i}">${e.acct ? 'ถอดฝ่ายบัญชี' : 'ตั้งเป็นฝ่ายบัญชี'}</button>`}</div></div>`).join('');
   const gpsCard = `<div class="card"><h2>ตำแหน่งร้าน</h2>${r.hasGps ? '' : '<div class="note bad" style="margin:0 0 10px">ยังไม่ได้ตั้ง — พนักงานยังเข้างานไม่ได้</div>'}
       ${locBox('ol', r.gps || null, busy.gps)}</div>`;
@@ -1989,6 +2005,16 @@ function wireBoss(app) {
     app.querySelectorAll('[data-wage]').forEach(b => b.onclick = async () => {
       const e = r.emps[+b.dataset.wage];
       const res = await act('setWage', { name: e.name, wage: val('w' + b.dataset.wage), reason: e.name === S.me.name ? 'เจ้าของตั้งค่าแรงตัวเอง' : '' });
+      if (res && res.ok) loadBoss();
+    });
+    app.querySelectorAll('[data-sal]').forEach(b => b.onclick = async () => {
+      const e = r.emps[+b.dataset.sal], v = Math.max(0, Math.floor(+val('sal' + b.dataset.sal) || 0));
+      if (v > 0 && v < 30) return toast('⚠️ เงินเดือนต้องไม่ต่ำกว่า 30 บาท (หรือ 0 = รายวัน)', 'bad');
+      const res = await act('setSalary', { name: e.name, salary: v }); if (res && res.ok) loadBoss();
+    });
+    app.querySelectorAll('[data-ft]').forEach(b => b.onclick = async () => {
+      const e = r.emps[+b.dataset.ft];
+      const res = await act('setFreeTime', { name: e.name, on: !e.freeTime }, () => { e.freeTime = !e.freeTime; });
       if (res && res.ok) loadBoss();
     });
     app.querySelectorAll('[data-rl]').forEach(el => el.onchange = async () => {
