@@ -114,6 +114,26 @@
   .seg { display: flex; gap: 8px; margin-bottom: 14px; }
   .seg button { flex: 1; min-width: 0; min-height: 52px; border-radius: 14px; background: #fff; border: 2px solid var(--line); font-size: 17px; font-weight: 600; padding: 6px 2px; white-space: nowrap; }
   .seg button.on { border-color: var(--brand); background: var(--brand-50); color: var(--brand-edge); }
+  /* รอบ 19i: ปุ่ม ? รวมช่วยเหลือ · ปุ่มกลมใหญ่ · กริดผู้จัดการ · แผ่นเลือกทำ */
+  .helpbtn { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--line); background: #fff; font-size: 22px; font-weight: 700; color: var(--brand-edge); margin-left: 8px; flex: none; padding: 0; }
+  .btn.circ { width: min(64vw, 250px); height: min(64vw, 250px); border-radius: 50%; margin: 14px auto 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 36px; padding: 0; }
+  .btn.circ small { font-size: 18px; margin-top: 4px; }
+  .hlist .btn { margin: 0 0 10px; min-height: 60px; }
+  .bhead { margin: 0 0 12px; }
+  .bhead .back { background: none; border: 0; font-size: 24px; font-weight: 700; color: var(--brand-edge); padding: 6px 0; min-height: 48px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .tile { position: relative; background: #fff; border: 2px solid var(--line); border-radius: 22px; min-height: 130px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 21px; font-weight: 700; padding: 10px 6px; }
+  .tile i { font-style: normal; font-size: 40px; line-height: 1.1; }
+  .tile .tsub { font-size: 15px; font-weight: 400; color: var(--muted, #8a7966); }
+  .tile .bdg { position: absolute; top: 10px; right: 12px; background: var(--bad, #c62828); color: #fff; border-radius: 14px; min-width: 30px; height: 30px; font-size: 17px; display: flex; align-items: center; justify-content: center; padding: 0 8px; }
+  .alertstrip { width: 100%; display: flex; justify-content: space-between; align-items: center; background: #FCEBEB; border: 2px solid #F09595; color: #791F1F; border-radius: 18px; font-size: 20px; font-weight: 700; padding: 14px 16px; margin: 0 0 12px; min-height: 60px; }
+  .askrow { width: 100%; display: flex; justify-content: space-between; align-items: center; background: #fff; border: 2px solid #F09595; border-radius: 14px; font-size: 19px; font-weight: 600; padding: 12px 14px; margin-top: 8px; min-height: 56px; }
+  .rowbtn { cursor: pointer; }
+  .sheetbg { position: fixed; inset: 0; background: rgba(33,20,13,.45); z-index: 15; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 16; max-height: 82vh; overflow-y: auto; background: #fff; border-radius: 26px 26px 0 0; padding: 12px 16px 28px; box-shadow: 0 -8px 24px rgba(0,0,0,.18); }
+  .sheet .grab { width: 44px; height: 5px; border-radius: 3px; background: #d9c9b6; margin: 0 auto 10px; }
+  .sheet .shh { display: flex; justify-content: space-between; align-items: center; font-size: 22px; margin-bottom: 8px; }
+  .decide .btn { margin: 8px 0 0; min-height: 60px; }
   .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
   .cal .dow { text-align: center; font-size: 14px; color: var(--muted); font-weight: 600; }
   .cal button { min-height: 52px; border-radius: 12px; background: #faf9f6; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -343,6 +363,7 @@
   <div class="who"><div class="shop" id="title">ลงเวลา</div><h1 id="who">กำลังเปิด…</h1></div>
   <div class="date" id="date" hidden></div>
   <button class="adminbtn" id="adminBtn" hidden>แอดมิน</button>
+  <button class="helpbtn" id="helpBtn" aria-label="ช่วยเหลือ">?</button>
 </header>
 <div id="bill" hidden></div>
 <div id="upd" hidden></div>
@@ -367,7 +388,7 @@ const MON = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','ม�
 const MON_FULL = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 
 let S = null;            // สถานะล่าสุดจากเซิร์ฟเวอร์
-const APP_V = '2026-12-19h';
+const APP_V = '2026-12-19i';
 const KS = ':' + String(API_URL).slice(-24);   // ต่อท้ายคีย์ localStorage ทุกตัว กันชนกับระบบอื่นที่ใช้โดเมน github.io เดียวกัน
 const LK = 'kp.liff:' + String(API_URL).slice(-24);   // คีย์จำ LIFF ID แยกตามระบบ   // รุ่นหน้าแอป — ขึ้นท้ายจอ ไว้เช็คว่าอัปไฟล์ใหม่ขึ้น GitHub แล้วจริง (แก้ทุกครั้งที่ปล่อยรุ่นใหม่)
 /** ป้ายท้ายจอ: รุ่นหน้าแอป + เปิดจากที่ไหน (กลุ่ม = กดเข้างานแล้วแจ้งกลุ่มเองได้) */
@@ -394,24 +415,31 @@ function speedShow() {
   document.body.appendChild(d);
   document.getElementById('speedX').onclick = () => d.remove();
 }
-function appFoot() {
+/** รอบ 19i: ท้ายหน้าไม่มีปุ่มช่วยเหลือแล้ว · ทุกอย่างอยู่หลังปุ่ม ? มุมขวาบน (appFoot ยังมีไว้ให้โค้ดเดิมเรียก แต่ไม่วาดอะไร) */
+function appFoot() { return ''; }
+function helpOpen() {
+  const old = document.getElementById('helpSheet'); if (old) { old.remove(); return; }
+  const k = tutPage(), L = LESSONS[k];
+  const canTut = !PRACTICE && L && (L.bare || L.unreg || (S && S.registered)) && L.ok();
+  const canTest = !PRACTICE && S && S.registered && tab === 'time' && !(S.me && S.me.noClock);
   let t = '';
   try { t = (liff.getContext() || {}).type || ''; } catch (e) {}
   const where = { group: 'กลุ่ม ✓', room: 'กลุ่ม ✓', utou: 'แชทส่วนตัว', external: 'นอกไลน์', none: 'นอกไลน์' }[t] || (t || 'ไม่ทราบ');
-  return `<div class="center" style="margin-top:14px"><button class="repbtn muted" id="repBtn">🆘 แจ้งปัญหา</button></div><div class="muted center" style="font-size:12px;margin-top:4px"><span id="vTap">หน้าแอป ${APP_V}</span> · 📡 เปิดจาก: ${esc(where)}${liffOdd() ? ' · ⚠️ LIFF ไม่ตรง' : ''}</div>`;
+  const d = document.createElement('div'); d.id = 'helpSheet'; d.className = 'bindsh';
+  d.innerHTML = `<div class="bindcard" style="text-align:left"><div class="hlist">
+    ${canTut ? '<button class="btn quiet" id="tutAgain">🎓 ให้น้องพร้อมสอนหน้านี้</button>' : ''}
+    <button class="btn quiet" id="repBtn">🆘 แจ้งปัญหา</button>
+    ${canTest ? '<button class="btn quiet" id="bTest">🧪 ทดสอบส่งเข้ากลุ่ม</button>' : ''}</div>
+    <div class="muted center" style="font-size:12px;margin:4px 0 10px"><span id="vTap">หน้าแอป ${APP_V}</span> · 📡 เปิดจาก: ${esc(where)}${liffOdd() ? ' · ⚠️ LIFF ไม่ตรง' : ''}</div>
+    <button class="small-btn ghost" id="helpX" style="width:100%">ปิด</button></div>`;
+  document.body.appendChild(d);
+  d.onclick = e => { if (e.target === d) d.remove(); };
+  document.getElementById('helpX').onclick = () => d.remove();
+  const ta = document.getElementById('tutAgain'); if (ta) ta.onclick = () => { d.remove(); startTut(k, false); };
+  document.getElementById('repBtn').onclick = e => { e.stopPropagation(); d.remove(); reportOpen(); };
+  const bt = document.getElementById('bTest'); if (bt) bt.onclick = () => { d.remove(); testShare(); };
 }
-/** รอบ C-2: ปุ่ม 🆘 + ป้ายรุ่น ท้ายทุกหน้า (ผู้จัดการ ของฉัน ประวัติ ขอลา แอดมิน เปิดร้าน ฯลฯ) · หน้าที่วาดท้ายเองแล้ว (ลงเวลา/ลงทะเบียน) ไม่ซ้ำ */
-(function () {
-  const app = document.getElementById('app');
-  if (!app || typeof MutationObserver === 'undefined') return;
-  let busyFoot = false;
-  new MutationObserver(() => {
-    if (busyFoot || !app.firstElementChild || app.querySelector('#repBtn')) return;
-    busyFoot = true;
-    try { app.insertAdjacentHTML('beforeend', appFoot()); } catch (e) {}
-    busyFoot = false;
-  }).observe(app, { childList: true });
-})();
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#helpBtn')) helpOpen(); });
 /** LIFF ที่เปิดอยู่จริง ≠ LIFF ที่ใช้ init → ส่งเข้ากลุ่มไม่ได้ (INVALID_ARGUMENT) · คืน '' ถ้าตรงกัน */
 function liffOdd() {
   try { const id = (liff.getContext() || {}).liffId; return id && LIFF_ID && id !== LIFF_ID ? `LIFF ที่เปิด ${id} ≠ ที่ใช้ ${LIFF_ID}` : ''; } catch (e) { return ''; }
@@ -422,7 +450,7 @@ function lineErr(e) {
 }
 let skew = 0;            // เวลาเซิร์ฟเวอร์ − เวลาเครื่อง
 let lvWhy = '';
-let tab = 'time', bossTab = 'today', homeBranch = '', payBranch = '';
+let tab = 'time', bossTab = 'home', homeBranch = '', payBranch = '';
 let busy = {};           // ปุ่มที่กำลังบันทึก (ไม่ล็อกหน้าจอ แค่กันกดซ้ำปุ่มเดิม)
 let armed = '';          // ปุ่มที่รอแตะยืนยันครั้งที่สอง
 let armTimer = null;
@@ -1009,6 +1037,7 @@ function render() {
   nav.hidden = false;
   nav.innerHTML = tabs.map(t => `<button class="${tab === t[0] ? 'on' : ''}" data-tab="${t[0]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${t[1]}"/></svg>${t[2]}</button>`).join('');
   nav.querySelectorAll('button').forEach(b => b.onclick = () => {
+    if (b.dataset.tab === 'boss' && tab === 'boss') { bossTab = 'home'; bossOpen = ''; }   // รอบ 19i: แตะ "ผู้จัดการ" ซ้ำ = กลับหน้ากริด
     tab = b.dataset.tab; armed = ''; render();
     if (tab === 'my') loadMy(); if (tab === 'boss') loadBoss(); if (tab === 'audit') loadAudit();
   });
@@ -1250,25 +1279,25 @@ function renderTime() {
   // 2) ปุ่มหลัก (ทีละปุ่ม)
   if (!S.day.closedDay && !offStatus) {
     if (!checkedIn && !busy.checkin) {
-      html += `<button class="btn green" id="bIn">เข้างาน<small>${S.photo ? '📸 ถ่ายรูปก่อน แล้วบันทึกเลย' : 'กดตอนอยู่ที่ร้าน'}</small></button>`;
+      html += `<button class="btn green circ" id="bIn">เข้างาน${S.photo ? '<small>📸</small>' : ''}</button>`;
       if (S.day.works) html += gpsLight();
     } else if (checkedIn && !out && !busy.checkin) {
       if (showOt && v.beforeStd) {
         // ก่อนเวลาปิดมาตรฐาน = กลับก่อน (ไม่ได้ OT ทั้งคืน)
         const lbl = armed === 'early' ? 'แตะอีกครั้ง ยืนยัน' : 'กลับก่อน';
-        html += `<button class="btn orange${armed === 'early' ? ' confirm' : ''}" id="bEarly">${lbl}<small>ก่อน ${ot.stdHm} · ${S.shift ? 'กะนี้' : 'คืนนี้'}ไม่ได้ OT</small></button>`;
+        html += `<button class="btn orange circ${armed === 'early' ? ' confirm' : ''}" id="bEarly">${lbl}<small>ก่อน ${ot.stdHm} ไม่ได้ OT</small></button>`;
         html += `<span class="hint">⏳ อยู่ถึง ${hhmm(ot.std + ot.first * 60000)} ได้ OT${S.noMoney ? ' รอบแรก' : ` ${baht(ot.rate)} บ.`}</span>`;
       } else {
         let sub = 'บันทึกเวลาออก';
         if (showOt) sub = v.rounds === 0 ? 'ยังไม่ถึงรอบ OT' : `ได้ OT ${v.rounds} รอบ${S.noMoney ? '' : ` · ${baht(v.money)} บาท`}`;
         const lbl = armed === 'out' ? 'แตะอีกครั้ง ยืนยัน' : 'เลิกงาน';
-        html += `<button class="btn${armed === 'out' ? ' confirm' : ''}" id="bOut">${lbl}<small>${esc(sub)}</small></button>`;
+        html += `<button class="btn circ${armed === 'out' ? ' confirm' : ''}" id="bOut">${lbl}<small>${esc(sub)}</small></button>`;
         if (showOt && !S.closed) {
           html += `<span class="hint">⏳ รออีก ${v.waitMin} นาที ${v.rounds === 0 ? 'ได้ OT' : 'ได้เพิ่ม'}${S.noMoney ? ' 1 รอบ' : ` ${baht(ot.rate)} บ.`}</span>`;
         }
       }
     }
-    if (!inGroup() && !checkedIn) html += '<div class="note warn" style="margin-top:10px">📣 ไม่ได้เปิดจากกลุ่มร้าน · กดเข้างานแล้วต้องเลือกกลุ่มส่งเอง<br><span style="font-size:15px">ให้ส่งเข้ากลุ่มอัตโนมัติ: พิมพ์ <b>ลงเวลา</b> ในกลุ่มร้าน แล้วเปิดแอปจากปุ่มนั้น</span></div>';
+    if (!inGroup() && !checkedIn) html += '<div class="center muted" style="margin-top:10px;font-size:15px">📣 ไม่ได้เปิดจากกลุ่ม · กดแล้วเลือกกลุ่มเอง (พิมพ์ <b>ลงเวลา</b> ในกลุ่ม แล้วเปิดจากปุ่มนั้น)</div>';
   }
 
   html += swapHtml(true);           // คำขอสลับกะที่รอตอบ ขึ้นใกล้ๆ ปุ่ม (ไม่ต้องเลื่อนหา)
@@ -1303,7 +1332,6 @@ function renderTime() {
       ${S.shift.week.filter(x => x.in).length ? `<div class="muted" style="font-size:14px;margin-top:8px">${esc(S.shift.week.filter((x, i, a) => x.in && a.findIndex(y => y.name === x.name) === i).map(x => `${x.name} ${x.in}–${x.out}`).join(' · '))}</div>` : ''}</div>`;
   }
   html += swapHtml(false);
-  html += `<div class="center" style="margin-top:16px"><button class="small-btn ghost" id="bTest" ${busy.test ? 'disabled' : ''}>${busy.test ? 'กำลังส่ง…' : '🧪 ทดสอบส่งเข้ากลุ่ม'}</button></div>`;
   app.innerHTML = html + appFoot();
   // A1: เห็นปุ่มเข้างาน (วันทำงาน) = เริ่มหาตำแหน่งรอไว้ · ไม่เห็นแล้ว = หยุด
   if (document.getElementById('gpsLight') && !document.hidden) gpsWarm(); else if (!busy.checkin) gpsStop();
@@ -1409,10 +1437,10 @@ function gpsFresh() { const p = GPS.best; return p && Date.now() - GPS.at < 2000
 function gpsLight() {
   if (PRACTICE) return '';
   const p = gpsFresh();
-  const m = GPS.st === 'deny' ? ['bad', '📍 LINE ยังไม่ได้รับอนุญาตให้ใช้ตำแหน่ง']
-          : GPS.st === 'none' ? ['bad', '📍 เครื่องนี้ใช้ GPS ไม่ได้ ใช้วิธีแชร์ตำแหน่งในแชทแทน']
-          : p ? ['ok', `📍 ตำแหน่งพร้อม · คลาด ±${Math.round(p.coords.accuracy)} ม.`]
-          : GPS.best ? ['warn', '📍 กำลังหาตำแหน่ง… สัญญาณยังอ่อน ลองออกไปที่โล่ง'] : ['warn', '📍 กำลังหาตำแหน่ง…'];
+  const m = GPS.st === 'deny' ? ['bad', '📍 ยังไม่ได้เปิดตำแหน่ง']
+          : GPS.st === 'none' ? ['bad', '📍 ใช้ GPS ไม่ได้ · แชร์ตำแหน่งในแชทแทน']
+          : p ? ['ok', `📍 พร้อม ±${Math.round(p.coords.accuracy)} ม.`]
+          : GPS.best ? ['warn', '📍 สัญญาณอ่อน ลองไปที่โล่ง'] : ['warn', '📍 กำลังหาตำแหน่ง…'];
   const help = GPS.st === 'deny' ? '<div class="muted" style="font-size:14px;margin-top:4px">เปิดที่ ตั้งค่ามือถือ › LINE › ตำแหน่ง › อนุญาต แล้วปิด-เปิดแอปนี้ใหม่</div>' : '';
   return `<div class="center" id="gpsLight" style="margin:10px 0 0"><span class="status ${m[0]}" style="margin-top:0;font-size:15px">${esc(m[1])}</span>${help}</div>`;
 }
@@ -1814,9 +1842,10 @@ async function loadBoss() {
 
 function renderBoss() {
   moreReset(tab + '/' + bossTab + '/' + bossOpen);
-  const subs = [['home', '🏠 ภาพรวม'], ['today', 'วันนี้']].concat(S.shift ? [['shift', 'ตารางกะ']] : [], [['leaves', 'ใบลา']], S.me.money === false ? [] : [['pay', 'จ่ายเงิน']]);
+  const TITLES = { today: 'วันนี้', leaves: 'ใบลา', shift: 'ตารางกะ', pay: 'จ่ายเงิน', set: 'ตั้งค่า' };
   if (bossTab === 'shift' && !S.shift) bossTab = 'today';
-  if (S.me.owner) subs.push(['set', 'ตั้งค่า']);
+  if (bossTab === 'pay' && S.me.money === false) bossTab = 'home';
+  if (bossTab === 'set' && !S.me.owner) bossTab = 'home';
   const r = bossCache[bossTab];
   let body = '';
   if (!r) body = loadingHtml();
@@ -1829,8 +1858,9 @@ function renderBoss() {
   else body = bossSetHtml(r);
   const app = document.getElementById('app');
   const scopeNote = S.me.scope ? `<div class="note" style="margin:0 0 10px">👁 เห็นเฉพาะพนักงานของ${esc(S.me.scope)} (คนประจำสาขา + คนที่มาช่วยวันนั้น)</div>` : '';   // รอบ A-4
-  app.innerHTML = `<div class="seg">${subs.map(s => `<button data-s="${s[0]}" class="${bossTab === s[0] ? 'on' : ''}">${s[1]}</button>`).join('')}</div>` + scopeNote + body;
-  app.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { bossTab = b.dataset.s; renderBoss(); loadBoss(); });
+  const head = bossTab === 'home' ? '' : `<div class="bhead"><button class="back" data-s="home" id="bBack">‹ ${TITLES[bossTab] || ''}</button></div>`;   // รอบ 19i: กริด → เข้าหน้า → ‹ กลับ
+  app.innerHTML = head + scopeNote + body;
+  app.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { bossTab = b.dataset.s; bossOpen = ''; renderBoss(); loadBoss(); });
   wireBoss(app);
   tutHook();
 }
@@ -1851,7 +1881,7 @@ function manageBox(x, r) {
     rare += row('ปรับค่าปรับเอง (บาท)', `<input type="number" id="mBaht" min="0" value="${x.fine}" style="width:90px">`, 'fine');
   }
   if (!work && x.status === 'ยังไม่มา' && !x.pass) h += row('ให้เข้าสาย (ยังไม่มา)', '', 'latePass');
-  if (x.status !== 'ขาดงาน') rare += row('ลงว่าขาด', `<select id="mUnits">${[1, 2, 3, 4, 5].map(n => `<option value="${n}">${n} แรง</option>`).join('')}</select>`, 'absent');
+  if (x.status !== 'ขาดงาน') { if (x.status !== 'ยังไม่มา') rare += row('ลงว่าขาด', `<select id="mUnits">${[1, 2, 3, 4, 5].map(n => `<option value="${n}">${n} แรง</option>`).join('')}</select>`, 'absent'); }
   else h += row('ยกเลิกขาด', '', 'undoAbsent');
   if (r.foodOn && x.status !== 'ยังไม่มา') rare += x.noFood ? row('คืนค่าอาหาร', '', 'food') : row('ไม่ได้ค่าอาหาร', '', 'noFood');
   if (!self) rare += `<div class="row mrow"><span class="mlabel">ปลดเครื่อง <span class="muted">(เปลี่ยนมือถือ · ให้เลือกชื่อใหม่)</span></span>
@@ -1860,37 +1890,13 @@ function manageBox(x, r) {
   return h + '</div>';
 }
 
-/** 🏠 ภาพรวม: ใครมา/ยังไม่มา แยกสาขา + ทางลัด (เจ้าของ/ผู้จัดการ) */
+/** 🏠 หน้าแรกผู้จัดการ (รอบ 19i): กริดไอคอนใหญ่ + แถบแดง "ต้องตัดสินใจ" */
 function bossHomeHtml(r) {
-  const rows = r.rows || [];
-  const branches = Array.from(new Set(rows.map(x => x.branch).filter(Boolean)));
-  if (homeBranch && branches.indexOf(homeBranch) < 0) homeBranch = '';
-  const v = homeBranch ? rows.filter(x => x.branch === homeBranch) : rows;
-  const on = v.filter(x => x.status === ST_WORK), wait = v.filter(x => x.status === 'ยังไม่มา'), bad = v.filter(x => x.status === 'ขาดงาน'), lv = v.filter(x => x.status === 'ลา');
-  const done = v.length - on.length - wait.length - bad.length - lv.length;
-  const pend = (bossCache.leaves || {}).todo || 0;
-  const chip = (n, t, c) => `<div style="flex:1;min-width:70px;text-align:center"><div style="font-size:30px;font-weight:700;color:${c}">${n}</div><div class="muted" style="font-size:15px">${t}</div></div>`;
-  const nm = a => a.length ? a.map(x => esc(x.name) + (x.branch && !homeBranch ? ` <span class="muted">(${esc(x.branch)})</span>` : '')).join(' · ') : '–';
-  // รอบ D-1: ดู "ทุกสาขา" = การ์ดของทุกสาขาในหน้าเดียว (มา · ยังไม่มา · ลา · ขาด + ชื่อ)
-  const brCards = branches.length > 1 && !homeBranch ? branches.map(b => {
-    const x = rows.filter(y => y.branch === b), c = t => x.filter(y => y.status === t);
-    const w = x.filter(y => y.status === ST_WORK), nw = c('ยังไม่มา'), l = c('ลา'), ab = c('ขาดงาน');
-    return `<div class="card" data-brc="${esc(b)}"><div class="row" style="flex-wrap:nowrap"><b style="flex:1">🏬 ${esc(b)}</b><span class="muted">${x.length} คน</span></div>
-      <div class="row" style="flex-wrap:nowrap;gap:4px;margin-top:6px">${chip(w.length, 'มาแล้ว', 'var(--ok,#2e7d32)')}${chip(nw.length, 'ยังไม่มา', 'var(--brand)')}${chip(l.length, 'ลา', 'inherit')}${chip(ab.length, 'ขาด', 'var(--bad)')}</div>
-      ${nw.length ? `<div class="muted" style="margin-top:6px;font-size:16px">⏳ ${nw.map(y => esc(y.name)).join(' · ')}</div>` : ''}
-      ${l.length ? `<div class="muted" style="margin-top:4px;font-size:16px">🏖 ${l.map(y => esc(y.name) + (y.leave ? ' (' + esc(y.leave) + ')' : '')).join(' · ')}</div>` : ''}</div>`;
-  }).join('') : '';
-  return `${branches.length && !S.me.scope ? `<div class="field" style="margin:0 0 10px"><label for="hbSel">ดูสาขา</label><select id="hbSel"><option value="">ทุกสาขา</option>${branches.map(b => `<option value="${esc(b)}"${b === homeBranch ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select></div>` : ''}
-    <div class="card"><h2 style="margin:0 0 8px">${esc(r.label)}</h2>
-      <div class="row" style="flex-wrap:nowrap;gap:4px">${chip(on.length, 'กำลังทำงาน', 'var(--ok,#2e7d32)')}${chip(wait.length, 'ยังไม่มา', 'var(--brand)')}${chip(done, 'เลิกแล้ว', 'inherit')}${chip(bad.length, 'ขาด', 'var(--bad)')}</div>
-      ${lv.length ? `<div class="muted" style="margin-top:6px;font-size:16px">🏖 ลาวันนี้ ${lv.length} คน</div>` : ''}</div>
-    ${brCards}
-    <div class="card"><b>⏳ ยังไม่มา</b><div class="muted" style="margin-top:6px;font-size:17px">${nm(wait)}</div></div>
-    <div class="card"><b>🟢 กำลังทำงาน</b><div class="muted" style="margin-top:6px;font-size:17px">${nm(on)}</div></div>
-    <div class="card"><b>เมนูลัด</b>
-      <button class="btn" data-go="leaves" style="margin:10px 0 0;min-height:56px">📝 ใบลา${pend ? ` · รออนุมัติ ${pend}` : ''}</button>
-      ${S.me.owner ? '<button class="btn quiet" data-go="set" style="margin:8px 0 0;min-height:56px">👥 พนักงาน · ตำแหน่ง · ตั้งค่า</button>' : ''}
-      <button class="btn quiet" data-go="today" style="margin:8px 0 0;min-height:56px">🗓 จัดการรายวัน</button></div>`;
+  const rows = r.rows || [], came = rows.filter(x => x.in).length;
+  const pend = (bossCache.leaves || {}).todo || 0, ask = r.askN || 0;
+  const tile = (go, ic, label, sub, badge) => `<button class="tile" data-s="${go}"><i>${ic}</i>${label}${sub ? `<span class="tsub">${sub}</span>` : ''}${badge ? `<span class="bdg">${badge}</span>` : ''}</button>`;
+  return `${ask ? `<button class="alertstrip" data-s="today"><span>⚠️ ${ask} คนต้องตัดสินใจ</span><span>›</span></button>` : ''}
+    <div class="grid2">${tile('today', '📍', 'วันนี้', `มา ${came}/${rows.length}`, ask)}${tile('leaves', '📝', 'ใบลา', '', pend)}${S.shift ? tile('shift', '🗓', 'ตารางกะ') : ''}${S.me.money === false ? '' : tile('pay', '💰', 'เงิน')}${S.me.owner ? tile('set', '⚙️', 'ตั้งค่า') : ''}</div>`;
 }
 
 function bossTodayHtml(r) {
@@ -1910,19 +1916,17 @@ function bossTodayHtml(r) {
                 x.early ? '<span class="pill warn">กลับก่อน</span>' : !x.ot ? '<span class="pill">ครัว</span>' : '';
     const late = x.late || x.fine ? ` · <span style="color:var(--bad)">สาย ${x.late} น. −${baht(x.fine)}</span>` : '';
     const amt = x.ot && x.status === ST_WORK ? `${baht(x.money)}<small>OT ${x.rounds} รอบ</small>` : '<small>–</small>';
-    return head + `<div class="item" style="flex-wrap:wrap"><div class="main"><div class="name">${esc(x.name)} ${tag}${x.branch && brs.length < 2 ? ` <span class="pill blue">${esc(x.branch)}</span>` : ''}</div>
+    return head + `<div class="item rowbtn" style="flex-wrap:wrap"${r.locked ? '' : ` data-open="${esc(x.name)}"`}><div class="main"><div class="name">${esc(x.name)} ${tag}${x.photo ? ' 📸' : ''}${x.branch && brs.length < 2 ? ` <span class="pill blue">${esc(x.branch)}</span>` : ''}</div>
       <div class="sub num">${esc(x.in || '–')} → ${esc(x.out || (x.status === ST_WORK ? 'ยังอยู่' : '–'))}${late}</div></div>
       <div class="amt">${amt}</div>
-      ${x.photo ? `<button class="small-btn ghost" data-ph="${esc(x.photo)}" aria-label="ดูรูปเข้างานของ ${esc(x.name)}">📸${x.cam === 'กล้องเครื่อง' ? '<small>เครื่อง</small>' : ''}</button>` : ''}
-      ${x.photoOut ? `<button class="small-btn ghost" data-ph="${esc(x.photoOut)}" aria-label="ดูรูปเลิกงานของ ${esc(x.name)}">👋📸</button>` : ''}
-      ${r.locked ? '' : `<button class="small-btn ghost" data-open="${esc(x.name)}">${bossOpen === x.name ? 'ปิด' : 'จัดการ'}</button>`}
-      ${bossOpen === x.name ? `<div style="width:100%">${manageBox(x, r)}</div>` : ''}</div>`;
+      </div>`;
   }).join('');
   const extra = `<div class="field" style="margin:0 0 12px"><label for="bdDate">ดูวันอื่น</label><input type="date" id="bdDate" value="${esc(r.key)}"></div>` +
     (r.locked ? '' : `<div class="field" style="margin:0"><span class="lb">🌙 ${r.closed ? 'แก้เวลาปิดร้าน' : 'บันทึกปิดร้านแทน'}</span>
       <div class="muted" style="font-size:16px">คนที่กดเลิกงานเองไม่ถูกเปลี่ยน</div>
       <div class="row"><input type="time" id="rcTime" value="${esc(r.closed ? r.closed.hm : '02:00')}" style="flex:1">
       <button class="small-btn" id="rcGo">${armed === 'reclose' ? 'แตะอีกครั้ง' : 'บันทึก'}</button></div></div>`) +
+    holidayForm(r) +
     (r.oldPhotos ? `<div class="field" style="margin:12px 0 0"><span class="lb">📸 รูปเข้างานของงวดที่ปิดแล้ว ${r.oldPhotos} รูป</span>
       ${r.photoKeep ? `<div class="muted" style="font-size:14px;margin:2px 0 6px">🗓 ลบเองอัตโนมัติ ${r.photoKeep} วันหลังปิดงวด</div>` : ''}
       <button class="small-btn red" id="phPurge" style="width:100%">${armed === 'phPurge' ? 'แตะอีกครั้ง ลบเลย' : 'ลบรูปงวดที่ปิดแล้ว'}</button></div>` : '');
@@ -1931,6 +1935,7 @@ function bossTodayHtml(r) {
       <div class="muted">${r.closed ? `🌙 ปิดร้าน ${esc(r.closed.hm)} · โดย ${esc(r.closed.by)}` : 'ยังไม่บันทึกปิดร้าน'}</div>
       ${r.locked ? '<span class="pill bad">งวดปิดแล้ว แก้ไม่ได้</span>' : ''}</div>${moreBtn('bt')}</div>
       ${moreBox('bt', extra)}</div>
+    ${askCard(r)}
     ${photoStrip(r)}
     ${holidayCard(r)}
     ${(r.claims || []).map(c => `<div class="card" style="border-color:var(--brand)"><div class="row" style="flex-wrap:nowrap"><div style="flex:1;min-width:0"><b>🔄 ${esc(c.name)} ขอย้ายเครื่อง</b>
@@ -1941,7 +1946,27 @@ function bossTodayHtml(r) {
       <div class="muted" style="font-size:15px">ลงชื่อเป็นพนักงาน แล้วจะมีแท็บลงเวลาของตัวเอง</div></div>
       <button class="small-btn" id="joinGo">ลงชื่อ</button></div></div>` : ''}
     <div class="card">
-      ${items ? `<div class="list">${items}</div><div class="total"><span>OT คืนนี้</span><span class="num">${baht(r.totalOt)} บาท</span></div>` : '<div class="muted">ไม่มีใครต้องทำงานวันนี้</div>'}</div>`;
+      ${items ? `<div class="list">${items}</div><div class="total"><span>OT คืนนี้</span><span class="num">${baht(r.totalOt)} บาท</span></div>` : '<div class="muted">ไม่มีใครต้องทำงานวันนี้</div>'}</div>
+    ${bossOpen && !r.locked ? personSheet(r) : ''}`;
+}
+/** รอบ 19i: การ์ด "ต้องตัดสินใจ" = ไม่มา ไม่ได้ลา เลยเวลาเข้างานแล้ว */
+function askCard(r) {
+  const asks = (r.rows || []).filter(x => x.ask);
+  if (!asks.length || r.locked) return '';
+  return `<div class="card" id="askCard" style="border-color:#F09595;background:#FCEBEB"><b style="color:#791F1F;font-size:20px">⚠️ ${asks.length} คนต้องตัดสินใจ</b>
+    ${asks.map(x => `<button class="askrow" data-open="${esc(x.name)}"><span>${esc(x.name)}${x.branch ? ` <span class="muted" style="font-size:14px">${esc(x.branch)}</span>` : ''}</span><span>ไม่มา · ไม่ได้ลา ›</span></button>`).join('')}</div>`;
+}
+/** รอบ 19i: แผ่นด้านล่างเมื่อแตะชื่อคน · ยังไม่มา = 3 ปุ่มตัดสินก่อน แล้วค่อยเครื่องมือเดิม (แก้เวลา ฯลฯ) */
+function personSheet(r) {
+  const x = (r.rows || []).filter(y => y.name === bossOpen)[0];
+  if (!x) return '';
+  const decide = x.status === 'ยังไม่มา' ? `<div class="decide">
+      <div class="row" style="flex-wrap:nowrap;gap:8px"><input type="time" id="mCi" value="${esc(x.start || '09:00')}" style="flex:1;min-width:0"><button class="btn green" data-m="cameIn" style="flex:2;margin:0">มาแล้ว ลืมกด</button></div>
+      <button class="btn quiet" data-m="forgot">ลืมลงเวลา${S.noMoney || S.me.money === false ? '' : `<small>ได้ค่าแรง ${r.forgotRate} วัน</small>`}</button>
+      <button class="btn orange" data-m="absent">ขาดงาน<small>${S.noMoney || S.me.money === false ? '' : 'หัก 1 แรง'}</small></button></div>` : '';
+  const ph = (x.photo ? `<button class="small-btn ghost" data-ph="${esc(x.photo)}" style="margin:8px 8px 0 0">📸 รูปเข้างาน</button>` : '') + (x.photoOut ? `<button class="small-btn ghost" data-ph="${esc(x.photoOut)}" style="margin:8px 0 0">👋📸 รูปเลิกงาน</button>` : '');
+  return `<div class="sheetbg" data-close="1"></div><div class="sheet" id="pSheet"><div class="grab"></div>
+    <div class="shh"><b>${esc(x.name)}</b><button class="small-btn ghost" data-close="1" aria-label="ปิด">✕</button></div>${decide}${ph}${manageBox(x, r)}</div>`;
 }
 
 /** รอบ A-5: แถบรูปเล็กของทุกคนในวันนั้น · โหลดเมื่อกด (รูปละ 1 คำขอ ทีละรูป ไม่ให้เครือข่ายตัน) */
@@ -1989,14 +2014,16 @@ async function showPhoto(id) {
 /** 🏮 ปิดร้านทั้งวัน (หยุดกะทันหัน) · ผู้จัดการขึ้นไป · วันนั้นไม่ต้องเข้างาน ไม่นับขาด */
 let holiReason = '';
 function holidayCard(r) {
-  if (r.locked || r.weekly || S.me.scope) return '';   // รอบ A-4: ปิดร้านมีผลทุกสาขา → ผู้จัดการสาขาไม่เห็นปุ่ม
-  if (r.holiday) return `<div class="card" style="border-color:var(--night)"><h2 style="margin:0">🏮 ร้านหยุดวันนี้</h2>
+  if (r.locked || r.weekly || S.me.scope || !r.holiday) return '';   // รอบ A-4: ผู้จัดการสาขาไม่เห็นปุ่ม · รอบ 19i: ปุ่มปิดร้านย้ายไปอยู่ใน ⋯ ของหน้านี้
+  return `<div class="card" style="border-color:var(--night)"><h2 style="margin:0">🏮 ร้านหยุดวันนี้</h2>
       <div class="muted">${esc(r.holiday)} · ไม่ต้องเข้างาน ไม่นับขาด</div>
       <button class="btn quiet${armed === 'holiOff' ? ' confirm' : ''}" id="holiOff" style="margin:12px 0 0;min-height:64px;font-size:22px">${armed === 'holiOff' ? 'แตะอีกครั้ง ยืนยัน' : 'ยกเลิกวันหยุด (ร้านเปิดปกติ)'}</button></div>`;
-  return `<div class="more center">${moreBtn('holi', '🏮 ร้านหยุดกะทันหัน')}</div>${moreBox('holi', `<div class="card"><h2>🏮 ปิดร้านทั้งวัน</h2>
-      <div class="muted" style="font-size:16px">วันนั้นพนักงานกดเข้างานไม่ได้ · ไม่นับขาด · ใครเข้างานไปแล้วยังคิดตามจริง · การ์ดแจ้งเข้ากลุ่ม</div>
+}
+function holidayForm(r) {
+  if (r.locked || r.weekly || S.me.scope || r.holiday) return '';
+  return `<div class="card" style="margin-top:12px"><h2>🏮 ร้านหยุดกะทันหัน</h2>
       <div class="field"><label for="holiWhy">เหตุผล (ไม่บังคับ)</label><input id="holiWhy" value="${esc(holiReason)}" placeholder="เช่น ไฟดับ · น้ำท่วม · งานบุญ" maxlength="80"></div>
-      <button class="btn${armed === 'holiOn' ? ' confirm' : ''}" id="holiOn" style="margin:0;min-height:64px;font-size:22px">${armed === 'holiOn' ? 'แตะอีกครั้ง ยืนยันปิดร้าน' : 'ปิดร้าน' + (r.isToday ? 'วันนี้' : ' ' + esc(r.label))}</button></div>`)}`;
+      <button class="btn${armed === 'holiOn' ? ' confirm' : ''}" id="holiOn" style="margin:0;min-height:64px;font-size:22px">${armed === 'holiOn' ? 'แตะอีกครั้ง ยืนยันปิดร้าน' : 'ปิดร้าน' + (r.isToday ? 'วันนี้' : ' ' + esc(r.label))}</button></div>`;
 }
 
 const lvReason = {};   // เหตุผลที่พิมพ์ค้างไว้ (กันหายตอนหน้าวาดใหม่หลังแตะครั้งแรก)
@@ -2214,20 +2241,20 @@ function wireBoss(app) {
   if (!r || !r.ok) return;
   const val = id => { const el = document.getElementById(id); return el ? el.value : ''; };
   if (bossTab === 'home') {
-    const sel = document.getElementById('hbSel'); if (sel) sel.onchange = () => { homeBranch = sel.value; renderBoss(); };
     app.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { bossTab = b.dataset.go; renderBoss(); loadBoss(); });
   }
   if (bossTab === 'today') {
     const dt = document.getElementById('bdDate');
     if (dt) dt.onchange = () => { bossDate = dt.value; bossOpen = ''; bossCache.today = null; renderBoss(); loadBoss(); };
     app.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { bossOpen = bossOpen === b.dataset.open ? '' : b.dataset.open; mgReason = ''; renderBoss(); });
+    app.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { bossOpen = ''; mgReason = ''; renderBoss(); });
     const mr = document.getElementById('mReason');
     if (mr) mr.oninput = () => { mgReason = mr.value; };
     app.querySelectorAll('[data-m]').forEach(b => b.onclick = async () => {
       const kind = b.dataset.m, reason = val('mReason').trim();
       if (bossOpen === S.me.name && !reason) return toast('⚠️ แก้ข้อมูลของตัวเองต้องใส่เหตุผลก่อน', 'bad');
       const res = await act('manage', { kind, name: bossOpen, date: r.key, reason,
-        time: kind === 'editIn' ? val('mIn') : val('mOut'), baht: val('mBaht'), units: val('mUnits') });
+        time: kind === 'editIn' ? val('mIn') : kind === 'cameIn' ? val('mCi') : val('mOut'), baht: val('mBaht'), units: val('mUnits') });
       if (res && res.ok) { bossOpen = ''; mgReason = ''; loadBoss(); }
     });
     app.querySelectorAll('[data-unbind]').forEach(b => b.onclick = () => twoTap('unbind' + b.dataset.unbind, async () => {
@@ -2987,20 +3014,15 @@ var PRACTICE = null, REAL = null, TUT_AUTO = false, TUT_FRESH = false, tutWait =
 var TUT_READ = { ownerSettings: 1, photo: 1, adminShops: 1, adminStaff: 1, adminSystem: 1 };   // ฝึกหน้าตั้งค่า: อ่านค่าจริงมาโชว์อย่างเดียว
 var TUT = { k: '', i: 0, tick: 0, deb: 0, scrolled: false, miss: 0, go: false, steps: [], news: false };
 var T_IN = 'นี่เป็นการฝึก กดผิดก็ไม่เป็นไร ของจริงไม่ถูกบันทึก';
-var T_END = 'อยากฝึกอีกรอบ แตะปุ่ม 🎓 ท้ายหน้าได้ตลอดน้า';
+var T_END = 'อยากฝึกอีกรอบ แตะ "?" มุมขวาบน แล้วเลือก 🎓 ได้ตลอดน้า';
 var tutMoney = () => !S.noMoney && S.me.money !== false;
 var END = (say, mood) => ({ say, sub: T_END, next: 'เสร็จแล้ว', mood: mood || 'party' });
 var CO = () => !!(S && S.leaveCfg && S.leaveCfg.company);   // ร้านแบบบริษัท (โหมดลาแบบบริษัท)
 // รอบ C-2: ขั้นช่วยเหลือ ใส่ท้ายบทหลักของพนักงานและผู้จัดการ
 var HELP_STEPS = [
-  { sel: '#repBtn', opt: 1, nw: 'g', mood: 'search', say: 'มีปัญหา แตะ "🆘 แจ้งปัญหา" ท้ายจอ', sub: 'เล่าว่ากดอะไร เกิดอะไร แนบรูปหน้าจอได้ ส่งถึงทีมโคตรพร้อมเลย ไม่ขึ้นในกลุ่ม', next: 'เข้าใจแล้ว' },
-  { nw: 'g', mood: 'wink', say: 'ถ้าเห็นแถบ "🔄 มีแอปรุ่นใหม่" ด้านบน แตะ "อัปเดต" ได้เลย', sub: 'แอปโหลดรุ่นใหม่ให้เอง ไม่ต้องลบแอป · ป้ายรุ่นอยู่ท้ายจอ', next: 'เข้าใจแล้ว' }];
-// ผู้จัดการ: ปุ่ม 🆘 อยู่ท้ายหน้า "ลงเวลา" (บอกเป็นคำ เพราะหน้าผู้จัดการไม่มีปุ่มนี้)
-var BOSS_HELP = [
-  { sel: '#repBtn', opt: 1, nw: 'g', mood: 'search', say: 'มีปัญหา แตะ "🆘 แจ้งปัญหา" ท้ายจอ', sub: 'ส่งถึงทีมโคตรพร้อมเลย แนบรูปหน้าจอได้ ไม่ขึ้นในกลุ่ม', next: 'เข้าใจแล้ว' },
-  { nw: 'g', when: () => !document.getElementById('repBtn') && !S.me.noClock, mood: 'search', say: 'มีปัญหา ไปที่แท็บ "ลงเวลา" แล้วแตะ "🆘 แจ้งปัญหา" ท้ายหน้า',
-    sub: 'ส่งถึงทีมโคตรพร้อมเลย แนบรูปหน้าจอได้ ไม่ขึ้นในกลุ่ม', next: 'เข้าใจแล้ว' },
-  HELP_STEPS[1]];
+  { sel: '#helpBtn', nw: 'i', mood: 'search', say: 'มีปัญหาหรืออยากให้สอนซ้ำ แตะ "?" มุมขวาบน', sub: 'ในนั้นมี 🎓 ให้น้องพร้อมสอนหน้านี้ · 🆘 แจ้งปัญหา (แนบรูปได้ ส่งถึงทีมโคตรพร้อม ไม่ขึ้นในกลุ่ม)', next: 'เข้าใจแล้ว' },
+  { nw: 'g', mood: 'wink', say: 'ถ้าเห็นแถบ "🔄 มีแอปรุ่นใหม่" ด้านบน แตะ "อัปเดต" ได้เลย', sub: 'แอปโหลดรุ่นใหม่ให้เอง ไม่ต้องลบแอป · ป้ายรุ่นอยู่ในปุ่ม "?"', next: 'เข้าใจแล้ว' }];
+var BOSS_HELP = HELP_STEPS;
 // สร้างร้าน 4 ขั้น (ใช้ทั้งบทโหมดแอดมิน และตอนเปิดหน้าสร้างร้านตรงๆ)
 var WZ_LESSON = [
   { sel: '#wName', type: 1, mood: 'search', say: 'ขั้น 1: ใส่ชื่อร้าน', sub: 'ลองพิมพ์ดู เช่น ร้านตัวอย่าง' },
@@ -3017,15 +3039,15 @@ var WZ_LESSON = [
   { sel: '#wzNext', tap: 1, mood: 'happy', say: 'ขั้น 4: ตรวจสรุป แล้วแตะ "สร้างร้าน"', sub: 'ในโหมดฝึกไม่สร้างร้านจริง' },
   { sel: '#app .bigcode', mood: 'party', say: 'สร้างเสร็จ! ได้รหัสร้าน รหัส 4 ตัว ลิงก์ และ QR', sub: 'พนักงานแตะลิงก์ เลือกชื่อตัวเอง แล้วใส่รหัส 4 ตัว', next: 'เข้าใจแล้ว' },
   { sel: '#app .ck', mood: 'wink', say: 'เหลืออีก 3 อย่างในไลน์: เชิญบอทเข้ากลุ่ม ผูกกลุ่ม ส่งลิงก์', sub: 'เจ้าของแตะปุ่ม "เปิดแอปเพื่อผูกกลุ่ม" ในข้อความของน้องพร้อม ไม่ต้องพิมพ์รหัส', next: 'เข้าใจแล้ว' },
-  { say: 'เย้~ สร้างร้านเป็นแล้ว!', sub: 'ร้านในโหมดฝึกไม่ได้สร้างจริง · อยากฝึกอีกรอบ แตะปุ่ม 🎓 ท้ายหน้า', next: 'เสร็จแล้ว', mood: 'party' }];
+  { say: 'เย้~ สร้างร้านเป็นแล้ว!', sub: 'ร้านในโหมดฝึกไม่ได้สร้างจริง · อยากฝึกอีกรอบ แตะ "?" มุมขวาบน แล้วเลือก 🎓', next: 'เสร็จแล้ว', mood: 'party' }];
 var LESSONS = {
   time: { title: 'ลงเวลา', keys: ['time', 'my'], ok: () => !S.me.noClock, steps: [
     { say: 'สวัสดีน้า~ น้องพร้อมจะพาลงเวลาทีละขั้น', sub: T_IN, next: 'เริ่มเลย' },
-    { sel: '#bIn', tap: 1, mood: 'wink', say: 'มาถึงร้านแล้ว แตะ "เข้างาน"',
+    { sel: '#bIn', tap: 1, mood: 'wink', say: 'มาถึงร้านแล้ว แตะวงกลมใหญ่ "เข้างาน"',
       sub: () => S.photo ? 'ของจริงจะเปิดกล้องให้ถ่ายรูปก่อน แล้วหาตำแหน่งให้เอง' : 'ของจริงระบบหาตำแหน่งให้เอง ต้องอยู่ที่ร้านนะ' },
     { sel: '#app .card.hero', mood: 'party', say: 'เข้างานแล้ว! เวลาเข้าขึ้นตรงนี้',
       sub: 'ของจริงจะแจ้งในกลุ่มร้านให้ด้วย ถ้าไม่ได้เปิดจากกลุ่ม แตะส่งแล้วเลือกกลุ่มร้าน', next: 'เข้าใจแล้ว' },
-    { sel: '#bOut, #bEarly', tap: 1, mood: 'sleepy', say: 'ตอนเลิกงาน แตะปุ่มนี้', sub: () => 'ต้องแตะ 2 ครั้ง กันกดพลาด · ก่อนเวลาเลิก ปุ่มจะเป็นสีส้ม "กลับก่อน"' + (S.photoOut ? ' · ร้านนี้ถ่ายรูปตอนเลิกด้วย' : '') },
+    { sel: '#bOut, #bEarly', tap: 1, mood: 'sleepy', say: 'ตอนเลิกงาน แตะปุ่มนี้', sub: () => 'ต้องแตะ 2 ครั้ง กันกดพลาด · ก่อนเวลาเลิก จะเป็นสีส้ม "กลับก่อน"' + (S.photoOut ? ' · ร้านนี้ถ่ายรูปตอนเลิกด้วย' : '') },
     { sel: '#bOut, #bEarly', tap: 1, mood: 'wink', say: 'แตะอีกครั้งเพื่อยืนยัน' },
     HELP_STEPS[0], HELP_STEPS[1],
     { sel: '#app [data-more="swap"]', tap: 1, opt: 1, nw: 'g', when: () => !!S.shift, mood: 'happy', say: 'อยากสลับกะกับเพื่อน แตะ "🔁 ขอสลับกะ"' },
@@ -3062,23 +3084,19 @@ var LESSONS = {
     { sel: '[data-more="audit"]', tap: 1, mood: 'wink', say: 'อยากดูงวดก่อน แตะ ⋯' },
     { sel: '#app [data-p]', mood: 'happy', say: 'แตะปุ่มนี้เพื่อสลับไปดูงวดก่อน', next: 'เข้าใจแล้ว' },
     END('เย้~ ดูประวัติแก้ไขเป็นแล้ว!')] },
-  'boss.home': { title: 'หน้าภาพรวม', keys: ['boss.home'], ok: () => !!S.me.boss, steps: [
-    { say: 'นี่คือหน้าแรกของเจ้าของ/ผู้จัดการน้า~ ดูทั้งร้านได้ในหน้าเดียว', sub: T_IN, next: 'เริ่มเลย' },
-    { sel: '#app .card .row', mood: 'search', say: 'ตัวเลขนี้คือคนกำลังทำงาน ยังไม่มา เลิกแล้ว และขาด ของวันนี้', next: 'เข้าใจแล้ว' },   // รอบ C-2: เดิมไม่มีปุ่มไปต่อ บทค้าง
-    { sel: '#hbSel', opt: 1, mood: 'wink', say: 'มีหลายสาขา เลือกดูทีละสาขาตรงนี้ได้', sub: 'ถ้าร้านมีสาขาเดียว ช่องนี้จะไม่ขึ้น', next: 'เข้าใจแล้ว' },
-    { sel: '#app [data-brc]', opt: 1, nw: 'h', mood: 'search', say: 'ตอนเลือก "ทุกสาขา" ทุกสาขาอยู่ในหน้านี้เลย', sub: 'แต่ละการ์ด = 1 สาขา บอกว่าใครยังไม่มา ใครลา', next: 'เข้าใจแล้ว' },
-    { sel: '#app [data-go="leaves"]', mood: 'happy', say: 'ปุ่มลัดไปหน้าใบลา ถ้ามีใบรออนุมัติ จะมีตัวเลขบอก', next: 'เข้าใจแล้ว' }].concat(BOSS_HELP, [
-    END('เย้~ รู้จักหน้าภาพรวมแล้ว!')]) },
+  'boss.home': { title: 'หน้าแรกผู้จัดการ', keys: ['boss.home'], ok: () => !!S.me.boss, steps: [
+    { say: 'นี่คือหน้าแรกของเจ้าของ/ผู้จัดการน้า~ ทุกอย่างอยู่ในช่องใหญ่ๆ', sub: T_IN, next: 'เริ่มเลย' },
+    { sel: '#app .alertstrip', opt: 1, nw: 'i', mood: 'sweat', say: 'แถบแดง = มีคนที่ต้องตัดสินใจ เช่น ไม่มา แต่ไม่ได้ลา', sub: 'แตะแล้วเลือกได้ว่า มาแล้วลืมกด / ลืมลงเวลา / ขาด', next: 'เข้าใจแล้ว' },
+    { sel: '#app .grid2', mood: 'search', say: 'แตะช่องที่อยากเข้า · เลขแดงที่มุม = มีเรื่องรอ', sub: 'วันนี้ · ใบลา · เงิน · ตั้งค่า (เจ้าของ) · ตารางกะ (ร้านที่ใช้กะ)', next: 'เข้าใจแล้ว' },
+    { sel: '#app [data-s="leaves"]', mood: 'happy', say: 'ช่อง "ใบลา" มีเลขบอกจำนวนใบที่รออนุมัติ', next: 'เข้าใจแล้ว' }].concat(BOSS_HELP, [
+    END('เย้~ รู้จักหน้าแรกแล้ว!')]) },
   'boss.today': { title: 'หน้าผู้จัดการ', keys: ['boss.today', 'audit'], ok: () => !!S.me.boss, steps: [
     { say: 'สวัสดีน้า~ น้องพร้อมจะพาดูหน้าผู้จัดการ', sub: T_IN, next: 'เริ่มเลย' },
     { sel: '#app .card .list', mood: 'search', say: 'นี่คือทุกคนวันนี้ ใครมา ใครสาย ใครยังไม่มา', sub: 'รายชื่อในโหมดฝึกเป็นตัวอย่าง · ป้ายสีฟ้า = สาขาประจำของคนนั้น', next: 'เข้าใจแล้ว' },
-    { sel: '#app [data-ph]', opt: 1, nw: 'g', when: () => !!S.photo, mood: 'search', say: '📸 = รูปตอนเข้างาน แตะดูได้ว่าใช่ตัวจริงไหม',
-      sub: '👋📸 = รูปตอนเลิกงาน · ปุ่ม "ดูรูปวันนี้ทั้งหมด" ดูทีเดียวทุกคน', next: 'เข้าใจแล้ว' },
-    { sel: '#app [data-more="holi"]', opt: 1, nw: 'g', mood: 'sweat', say: 'ร้านหยุดกะทันหัน (ไฟดับ น้ำท่วม) แตะปุ่มนี้ด้านล่าง',
-      sub: 'วันนั้นพนักงานกดเข้างานไม่ได้ และไม่นับขาด', next: 'เข้าใจแล้ว' },
-    { sel: '#app [data-more="bt"]', opt: 1, nw: 'g', mood: 'happy', say: 'ปุ่ม ⋯ ตรงนี้ = ดูวันอื่น · บันทึกปิดร้านแทน · ลบรูปงวดที่ปิดแล้ว',
-      sub: 'ร้านตั้งลบรูปอัตโนมัติได้ในหน้าตั้งค่า', next: 'เข้าใจแล้ว' },
-    { sel: '#app [data-open]', tap: 1, mood: 'wink', say: 'มีคนลืมกดหรือกดผิด แตะ "จัดการ" ที่ชื่อคนนั้น' },
+    { sel: '#askCard', opt: 1, nw: 'i', mood: 'sweat', say: 'ใครไม่มา ไม่ได้ลา เลยเวลาเข้างานแล้ว จะขึ้นกล่องแดงตรงนี้', sub: 'แตะชื่อ แล้วเลือก "มาแล้ว ลืมกด" (ใส่เวลาให้ ไม่ปรับ) · "ลืมลงเวลา" (ได้ค่าแรงบางส่วน) · "ขาดงาน"', next: 'เข้าใจแล้ว' },
+    { sel: '#app [data-more="bt"]', opt: 1, nw: 'i', mood: 'happy', say: 'ปุ่ม ⋯ ตรงนี้ = ร้านหยุดกะทันหัน · ดูวันอื่น · บันทึกปิดร้านแทน · ลบรูปงวดที่ปิดแล้ว',
+      sub: 'ร้านหยุดกะทันหัน (ไฟดับ น้ำท่วม) วันนั้นพนักงานกดเข้างานไม่ได้ และไม่นับขาด', next: 'เข้าใจแล้ว' },
+    { sel: '#app [data-open]', tap: 1, mood: 'wink', say: 'มีคนลืมกดหรือกดผิด แตะที่ชื่อคนนั้น (ถ้าร้านเปิดรูป จะมี 📸 ให้ดูในนั้น)' },
     { sel: '#mReason', type: 1, mood: 'search', say: 'พิมพ์เหตุผลสั้นๆ', sub: 'ลองพิมพ์ ลืมกด' },
     { sel: '#app [data-row="editIn"]', hit: '[data-m="editIn"]', tap: 1, mood: 'wink', say: 'แก้เวลาเข้าในช่องนี้ แล้วแตะ "บันทึก"', sub: 'ฝึกนี้แตะบันทึกได้เลย' },
     { sel: '#tabs [data-tab="audit"]', tap: 1, mood: 'happy', say: 'ทุกการแก้ ทุกคนในร้านเห็นที่หน้า "ประวัติ" แตะดูเลย' },
@@ -3260,13 +3278,6 @@ function tutHook() {
   if (PRACTICE) return;
   const k = tutPage(), L = LESSONS[k], app = document.getElementById('app');
   if (!L || (!L.bare && !L.unreg && !(S && S.registered)) || !L.ok()) return;
-  if (app && !document.getElementById('tutAgain')) {
-    const d = document.createElement('div');
-    d.className = 'center'; d.style.margin = '18px 0 4px';
-    d.innerHTML = `<button class="small-btn ghost" id="tutAgain">🎓 ให้น้องพร้อมสอนหน้านี้</button>`;
-    app.appendChild(d);
-    d.firstChild.onclick = () => startTut(k, false);
-  }
   if (!TUT_FRESH || tutWait || (tutLearned(k) && !tutNews(k).length)) return;
   tutWait = setTimeout(() => {
     tutWait = null;
