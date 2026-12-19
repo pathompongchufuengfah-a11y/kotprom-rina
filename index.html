@@ -362,7 +362,7 @@ const MON = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','ม�
 const MON_FULL = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 
 let S = null;            // สถานะล่าสุดจากเซิร์ฟเวอร์
-const APP_V = '2026-12-19a';
+const APP_V = '2026-12-19b';
 const KS = ':' + String(API_URL).slice(-24);   // ต่อท้ายคีย์ localStorage ทุกตัว กันชนกับระบบอื่นที่ใช้โดเมน github.io เดียวกัน
 const LK = 'kp.liff:' + String(API_URL).slice(-24);   // คีย์จำ LIFF ID แยกตามระบบ   // รุ่นหน้าแอป — ขึ้นท้ายจอ ไว้เช็คว่าอัปไฟล์ใหม่ขึ้น GitHub แล้วจริง (แก้ทุกครั้งที่ปล่อยรุ่นใหม่)
 /** ป้ายท้ายจอ: รุ่นหน้าแอป + เปิดจากที่ไหน (กลุ่ม = กดเข้างานแล้วแจ้งกลุ่มเองได้) */
@@ -405,7 +405,7 @@ function lineErr(e) {
 }
 let skew = 0;            // เวลาเซิร์ฟเวอร์ − เวลาเครื่อง
 let lvWhy = '';
-let tab = 'time', bossTab = 'today', homeBranch = '';
+let tab = 'time', bossTab = 'today', homeBranch = '', payBranch = '';
 let busy = {};           // ปุ่มที่กำลังบันทึก (ไม่ล็อกหน้าจอ แค่กันกดซ้ำปุ่มเดิม)
 let armed = '';          // ปุ่มที่รอแตะยืนยันครั้งที่สอง
 let armTimer = null;
@@ -1581,7 +1581,8 @@ function renderBoss() {
   else if (bossTab === 'shift') body = bossShiftHtml(r);
   else body = bossSetHtml(r);
   const app = document.getElementById('app');
-  app.innerHTML = `<div class="seg">${subs.map(s => `<button data-s="${s[0]}" class="${bossTab === s[0] ? 'on' : ''}">${s[1]}</button>`).join('')}</div>` + body;
+  const scopeNote = S.me.scope ? `<div class="note" style="margin:0 0 10px">👁 เห็นเฉพาะพนักงานของ${esc(S.me.scope)} (คนประจำสาขา + คนที่มาช่วยวันนั้น)</div>` : '';   // รอบ A-4
+  app.innerHTML = `<div class="seg">${subs.map(s => `<button data-s="${s[0]}" class="${bossTab === s[0] ? 'on' : ''}">${s[1]}</button>`).join('')}</div>` + scopeNote + body;
   app.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { bossTab = b.dataset.s; renderBoss(); loadBoss(); });
   wireBoss(app);
   tutHook();
@@ -1623,7 +1624,7 @@ function bossHomeHtml(r) {
   const pend = (bossCache.leaves || {}).todo || 0;
   const chip = (n, t, c) => `<div style="flex:1;min-width:70px;text-align:center"><div style="font-size:30px;font-weight:700;color:${c}">${n}</div><div class="muted" style="font-size:15px">${t}</div></div>`;
   const nm = a => a.length ? a.map(x => esc(x.name) + (x.branch && !homeBranch ? ` <span class="muted">(${esc(x.branch)})</span>` : '')).join(' · ') : '–';
-  return `${branches.length ? `<div class="field" style="margin:0 0 10px"><label for="hbSel">ดูสาขา</label><select id="hbSel"><option value="">ทุกสาขา</option>${branches.map(b => `<option value="${esc(b)}"${b === homeBranch ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select></div>` : ''}
+  return `${branches.length && !S.me.scope ? `<div class="field" style="margin:0 0 10px"><label for="hbSel">ดูสาขา</label><select id="hbSel"><option value="">ทุกสาขา</option>${branches.map(b => `<option value="${esc(b)}"${b === homeBranch ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select></div>` : ''}
     <div class="card"><h2 style="margin:0 0 8px">${esc(r.label)}</h2>
       <div class="row" style="flex-wrap:nowrap;gap:4px">${chip(on.length, 'กำลังทำงาน', 'var(--ok,#2e7d32)')}${chip(wait.length, 'ยังไม่มา', 'var(--brand)')}${chip(done, 'เลิกแล้ว', 'inherit')}${chip(bad.length, 'ขาด', 'var(--bad)')}</div></div>
     <div class="card"><b>⏳ ยังไม่มา</b><div class="muted" style="margin-top:6px;font-size:17px">${nm(wait)}</div></div>
@@ -1690,7 +1691,7 @@ async function showPhoto(id) {
 /** 🏮 ปิดร้านทั้งวัน (หยุดกะทันหัน) · ผู้จัดการขึ้นไป · วันนั้นไม่ต้องเข้างาน ไม่นับขาด */
 let holiReason = '';
 function holidayCard(r) {
-  if (r.locked || r.weekly) return '';
+  if (r.locked || r.weekly || S.me.scope) return '';   // รอบ A-4: ปิดร้านมีผลทุกสาขา → ผู้จัดการสาขาไม่เห็นปุ่ม
   if (r.holiday) return `<div class="card" style="border-color:var(--night)"><h2 style="margin:0">🏮 ร้านหยุดวันนี้</h2>
       <div class="muted">${esc(r.holiday)} · ไม่ต้องเข้างาน ไม่นับขาด</div>
       <button class="btn quiet${armed === 'holiOff' ? ' confirm' : ''}" id="holiOff" style="margin:12px 0 0;min-height:64px;font-size:22px">${armed === 'holiOff' ? 'แตะอีกครั้ง ยืนยัน' : 'ยกเลิกวันหยุด (ร้านเปิดปกติ)'}</button></div>`;
@@ -1747,7 +1748,7 @@ function bossShiftHtml(r) {
       <button class="small-btn ghost" data-wk="${esc(r.prev)}" aria-label="สัปดาห์ก่อน">‹</button>
       <div style="flex:1;min-width:0;text-align:center"><b>${esc(r.label)}</b><div class="muted" style="font-size:14px">${r.anySaved ? 'จัดแล้ว · แตะช่องเพื่อเปลี่ยนกะ' : 'ยังไม่จัด = ทุกคนอยู่กะเดิม'}</div></div>
       <button class="small-btn ghost" data-wk="${esc(r.next)}" aria-label="สัปดาห์หน้า">›</button></div></div>
-    <button class="btn green" id="shCopy" ${busy.shCopy ? 'disabled' : ''}>${busy.shCopy ? '<span class="busy">กำลังบันทึก</span>' : 'สัปดาห์นี้ทุกคนอยู่กะเดิม ✓'}<small>เหมือนสัปดาห์ก่อนทุกคน แล้วค่อยแตะแก้เฉพาะช่อง</small></button>
+    ${S.me.scope ? '' : `<button class="btn green" id="shCopy" ${busy.shCopy ? 'disabled' : ''}>${busy.shCopy ? '<span class="busy">กำลังบันทึก</span>' : 'สัปดาห์นี้ทุกคนอยู่กะเดิม ✓'}<small>เหมือนสัปดาห์ก่อนทุกคน แล้วค่อยแตะแก้เฉพาะช่อง</small></button>`}
     <div class="card" style="padding:12px 8px"><table class="sgrid"><thead><tr><th class="nm"></th>${head}</tr></thead><tbody>${body}</tbody>
       <tfoot><tr><td class="nm" colspan="8" style="padding-top:8px">จำนวนคนต่อกะ</td></tr>${foot}</tfoot></table>
       <div class="muted" style="font-size:14px;margin:8px 4px 0">${r.shifts.map(x => `${esc(x.name)} ${esc(x.in)}–${esc(x.out)}`).join(' · ')} · แตะช่องวนเป็น ${esc(opts.join(' → '))}</div></div>
@@ -1767,11 +1768,18 @@ function sendShift(r, body, key) {
 }
 
 function bossPayHtml(r) {
-  const items = r.items.map((x, i) => `<button class="item" data-slip="${i}" style="width:100%;text-align:left">
-    <div class="main"><div class="name">${esc(x.name)}</div><div class="sub">${x.work} วัน · OT ${baht(x.otPay)} บ.</div></div>
+  // รอบ A-4: กรองตามสาขาประจำ (ดูอย่างเดียว · เงินของแต่ละคนยังรวมทุกสาขา · ปิดงวดยังปิดทั้งร้าน)
+  const brs = Array.from(new Set(r.items.map(x => x.branch).filter(Boolean)));
+  if (payBranch && brs.indexOf(payBranch) < 0) payBranch = '';
+  const shown = r.items.map((x, i) => [x, i]).filter(p => !payBranch || p[0].branch === payBranch);
+  const sum = shown.reduce((a, p) => a + (+p[0].net || 0), 0);
+  const items = shown.map(([x, i]) => `<button class="item" data-slip="${i}" style="width:100%;text-align:left">
+    <div class="main"><div class="name">${esc(x.name)}${x.branch && !payBranch ? ` <span class="pill blue">${esc(x.branch)}</span>` : ''}</div><div class="sub">${x.work} วัน · OT ${baht(x.otPay)} บ.</div></div>
     <div class="amt">${baht(x.net)}</div></button>`).join('');
-  return `<div class="card"><h2>งวด ${esc(r.label || r.code)}</h2><div class="muted">${r.canClose ? 'จบงวดแล้ว ปิดได้' : 'ยอดถึงตอนนี้'} · แตะชื่อดูสลิป</div>
-    ${items ? `<div class="list">${items}</div><div class="total"><span>รวม</span><span class="num">${baht(r.total)} บาท</span></div>` : '<div class="muted">ยังไม่มีข้อมูล</div>'}</div>
+  const pick = brs.length > 1 ? `<div class="field" style="margin:0 0 10px"><label for="pbSel">ดูสาขา (ตามสาขาประจำ)</label><select id="pbSel"><option value="">ทุกสาขา</option>${brs.map(b => `<option value="${esc(b)}"${b === payBranch ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select></div>` : '';
+  return `${pick}<div class="card"><h2>งวด ${esc(r.label || r.code)}</h2><div class="muted">${r.canClose ? 'จบงวดแล้ว ปิดได้' : 'ยอดถึงตอนนี้'} · แตะชื่อดูสลิป</div>
+    ${items ? `<div class="list">${items}</div><div class="total"><span>${payBranch ? 'รวม ' + esc(payBranch) : 'รวม'}</span><span class="num">${baht(payBranch ? sum : r.total)} บาท</span></div>` : '<div class="muted">ยังไม่มีข้อมูล</div>'}</div>
+    ${payBranch ? `<div class="muted center" style="font-size:15px;margin:-4px 0 10px">ทั้งร้าน ${baht(r.total)} บาท · ปิดงวดจะปิดทุกสาขาพร้อมกัน</div>` : ''}
     <div id="slipBox"></div>
     ${r.deposit ? `<div class="card"><div class="note warn" style="margin-top:0">⚠️ ยอดนี้ยังไม่หักเงินประกัน<br>หัก ${baht(r.deposit)} บาท/งวด ต่อคน ก่อนโอน</div></div>` : ''}
     ${r.canClose ? `<button class="btn${armed === 'closeP' ? ' confirm' : ''}" id="pClose">${armed === 'closeP' ? 'แตะอีกครั้ง ปิดงวดจริง' : `ปิดงวด ${esc(r.label || r.code)}`}<small>บันทึกสลิป + ย้ายข้อมูลเก่า</small></button>` : ''}
@@ -1981,6 +1989,7 @@ function wireBoss(app) {
     };
   }
   if (bossTab === 'pay') {
+    const ps = document.getElementById('pbSel'); if (ps) ps.onchange = () => { payBranch = ps.value; renderBoss(); };
     app.querySelectorAll('[data-slip]').forEach(el => el.onclick = () => {
       document.getElementById('slipBox').innerHTML = `<div class="card"><pre>${esc(r.items[+el.dataset.slip].slip)}</pre></div>`;
     });
