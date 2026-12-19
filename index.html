@@ -134,6 +134,18 @@
   .sheet .grab { width: 44px; height: 5px; border-radius: 3px; background: #d9c9b6; margin: 0 auto 10px; }
   .sheet .shh { display: flex; justify-content: space-between; align-items: center; font-size: 22px; margin-bottom: 8px; }
   .decide .btn { margin: 8px 0 0; min-height: 60px; }
+  .sethead { display: flex; align-items: center; gap: 10px; background: var(--brand); color: #fff; border-radius: 20px; padding: 6px 14px 6px 6px; margin: 0 0 12px; font-size: 24px; }
+  .sethead button { background: none; border: 0; color: #fff; font-size: 34px; width: 48px; min-height: 48px; padding: 0; }
+  .srows { margin-bottom: 8px; }
+  .setrow { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; background: #fff; border: 2px solid var(--line); border-radius: 16px; min-height: 60px; padding: 8px 16px; margin: 0 0 8px; font-size: 19px; font-weight: 600; text-align: left; }
+  .setrow > span:last-child { font-size: 26px; color: var(--muted, #8a7966); }
+  .sbad { font-size: 15px; background: #FCEBEB; color: #791F1F; border-radius: 12px; padding: 2px 10px; margin-right: 8px; font-weight: 700; }
+  .sw-row { cursor: default; }
+  .tgl { flex: none; width: 62px; height: 36px; border-radius: 18px; border: 0; background: #d9c9b6; position: relative; padding: 0; min-height: 0; transition: background .15s; }
+  .tgl i { position: absolute; top: 4px; left: 4px; width: 28px; height: 28px; border-radius: 50%; background: #fff; transition: left .15s; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+  .tgl.on { background: #2e9d57; }
+  .tgl.on i { left: 30px; }
+  .bhead .back, .srows ~ .back { background: none; }
   .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
   .cal .dow { text-align: center; font-size: 14px; color: var(--muted); font-weight: 600; }
   .cal button { min-height: 52px; border-radius: 12px; background: #faf9f6; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -388,7 +400,7 @@ const MON = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','ม�
 const MON_FULL = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 
 let S = null;            // สถานะล่าสุดจากเซิร์ฟเวอร์
-const APP_V = '2026-12-19i';
+const APP_V = '2026-12-19j';
 const KS = ':' + String(API_URL).slice(-24);   // ต่อท้ายคีย์ localStorage ทุกตัว กันชนกับระบบอื่นที่ใช้โดเมน github.io เดียวกัน
 const LK = 'kp.liff:' + String(API_URL).slice(-24);   // คีย์จำ LIFF ID แยกตามระบบ   // รุ่นหน้าแอป — ขึ้นท้ายจอ ไว้เช็คว่าอัปไฟล์ใหม่ขึ้น GitHub แล้วจริง (แก้ทุกครั้งที่ปล่อยรุ่นใหม่)
 /** ป้ายท้ายจอ: รุ่นหน้าแอป + เปิดจากที่ไหน (กลุ่ม = กดเข้างานแล้วแจ้งกลุ่มเองได้) */
@@ -1094,7 +1106,7 @@ function renderRegister() {
   if (regMode === 'new') {
     app.innerHTML = `
       <div class="card hero"><div class="hm">${nongSvg('happy', 110)}</div><h2 style="margin:6px 0 0">ลงทะเบียนชื่อใหม่</h2>
-        <div class="muted">ใช้เมื่อไม่มีชื่อของคุณในรายชื่อ</div></div>
+</div>
       <div class="card">${brLine}<div class="field" style="margin:0"><label for="rgName">ชื่อเล่น (คำเดียว)</label><input id="rgName" autocomplete="off" value="${esc(regNameDraft)}"></div>${roleBox}${codeBox}</div>
       <button class="btn" id="rgGo" ${sending ? 'disabled' : ''}>${sending ? 'กำลังส่ง… ⏳' : 'ลงทะเบียน'}</button>
       <div class="gap"></div><button class="btn quiet" id="rgBack">ย้อนกลับ</button>${appFoot()}`;
@@ -1253,7 +1265,6 @@ function renderTime() {
 
   if (pendingShare) {
     html += `<div class="card"><div class="note warn" style="margin-top:0">📣 ยังไม่ได้แจ้งในกลุ่ม<br><span style="font-size:15px">${esc(pendingShare.split('\n')[0])}</span></div>
-      ${inGroup() ? '' : '<div class="muted" style="font-size:14px;margin-top:6px">ไม่ได้เปิดจากห้องแชทกลุ่ม · แตะส่งแล้วเลือกกลุ่มร้าน</div>'}
       ${shareErr ? `<div class="muted" style="font-size:14px;margin-top:6px">LINE ตอบว่า: ${esc(shareErr)}${/FORBIDDEN|permission/i.test(shareErr) ? ' → ติ๊ก chat_message.write ในหน้า LIFF' : ''}</div>` : ''}
       <div class="gap" style="height:10px"></div><div class="row"><button class="small-btn" id="bShare" style="flex:2">📣 ${inGroup() ? 'ส่งแจ้งอีกครั้ง' : 'เลือกกลุ่มแล้วส่ง'}</button>
       <button class="small-btn ghost" id="bShareX" style="flex:1">ไม่ต้อง</button></div></div>`;
@@ -1265,12 +1276,12 @@ function renderTime() {
     ? hero(clock, 'กำลังบันทึกเข้างาน…', 'warn', '<div class="muted" style="margin-top:8px">อย่าเพิ่งปิดแอปนะ รอจอยืนยันก่อน</div>', 'search')
     : hero(clock, 'กำลังหาตำแหน่ง…', 'warn', '<div class="muted" style="margin-top:8px">ถือมือถือนิ่งๆ สักครู่น้า~</div>', 'search');
   else if (S.day.closedDay) html += hero('<div class="result">พักให้เต็มที่นะ</div>', S.day.holiday ? '🏮 วันนี้ร้านหยุด · ' + esc(S.day.holiday) : 'วันนี้ร้านหยุด', '', '', 'sleepy');
-  else if (offStatus) html += hero(clock, 'บันทึกว่า ' + esc(d.status), 'bad', '<div class="muted" style="margin-top:8px">ถ้าผิด แจ้งผู้จัดการ</div>');
+  else if (offStatus) html += hero(clock, 'บันทึกว่า ' + esc(d.status), 'bad');
   else if (!checkedIn) html += hero(clock, S.day.works ? 'ยังไม่เข้างาน' : S.shift ? 'วันนี้หยุดตามตารางกะ' : 'วันนี้ไม่ใช่วันทำงานของคุณ', '', '', S.day.works ? undefined : 'sleepy');
   else if (!out) html += hero(clock, 'ทำงานอยู่ · เข้า ' + esc(d.in), d.late ? 'warn' : 'ok', lateLine);
   else if (d.early) html += hero(clock, 'กลับก่อน ' + esc(d.early), '', '<div class="result">ไม่มี OT คืนนี้<small>ไม่หักค่าแรง</small></div>' + lateLine);
   else html += hero(clock, (busy.checkout ? 'กำลังบันทึก… ' : 'เลิกงานแล้ว ') + esc(d.out), '',
-    '<div class="muted" style="margin-top:6px">เหนื่อยหน่อยนะวันนี้ พักผ่อนเยอะๆ</div>' + (showOt && !busy.checkout ? `<div class="result">${d.rounds ? (S.noMoney ? `OT ${d.rounds} รอบ<small>คืนนี้</small>` : `OT ${baht(d.rounds * ot.rate)} บาท<small>${d.rounds} รอบ</small>`) : 'ไม่มี OT<small>ยังไม่ถึงรอบ</small>'}</div>` : '') + lateLine, 'sleepy');
+    (showOt && !busy.checkout ? `<div class="result">${d.rounds ? (S.noMoney ? `OT ${d.rounds} รอบ<small>คืนนี้</small>` : `OT ${baht(d.rounds * ot.rate)} บาท<small>${d.rounds} รอบ</small>`) : 'ไม่มี OT<small>ยังไม่ถึงรอบ</small>'}</div>` : '') + lateLine, 'sleepy');
 
   if (S.branch) html += `<div class="center" style="margin:-4px 0 10px"><span class="pill blue" style="font-size:16px;padding:4px 12px">🏬 ${esc(S.branch)}</span></div>`;
   const sf = S.shift && S.shift.today;
@@ -1297,7 +1308,6 @@ function renderTime() {
         }
       }
     }
-    if (!inGroup() && !checkedIn) html += '<div class="center muted" style="margin-top:10px;font-size:15px">📣 ไม่ได้เปิดจากกลุ่ม · กดแล้วเลือกกลุ่มเอง (พิมพ์ <b>ลงเวลา</b> ในกลุ่ม แล้วเปิดจากปุ่มนั้น)</div>';
   }
 
   html += swapHtml(true);           // คำขอสลับกะที่รอตอบ ขึ้นใกล้ๆ ปุ่ม (ไม่ต้องเลื่อนหา)
@@ -1384,7 +1394,6 @@ function swapHtml(cards) {
     days.push(`<option value="${k}"${swapF.date === k ? ' selected' : ''}>${DOW_ALL[d.getDay()]} ${dmy(k)}${c && c.shift ? ' · กะ' + esc(c.shift) : ''}</option>`);
   }
   const form = `<div class="card"><h2>🔁 ขอสลับกะกับเพื่อน</h2>
-    <div class="muted" style="font-size:15px">เพื่อนกดยินยอมในแอป → สลับในตารางกะทันที · แจ้งกลุ่มให้ด้วย</div>
     <div class="field"><label for="swD">วันที่</label><select id="swD"><option value="">เลือกวัน</option>${days.join('')}</select></div>
     <div class="field"><label for="swW">สลับกับ</label><select id="swW"><option value="">เลือกเพื่อน</option>${ppl.map(n => `<option${swapF.with === n ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
     <button class="btn" id="swGo" style="margin:0;min-height:64px;font-size:22px"${busy.swapReq ? ' disabled' : ''}>${busy.swapReq ? 'กำลังส่ง…' : 'ส่งคำขอ'}</button></div>`;
@@ -1807,8 +1816,8 @@ function renderAudit() {
   let body;
   if (!r) body = loadingHtml();
   else if (!r.ok) body = `<div class="card"><div class="note bad">${esc(r.error)}</div></div>`;
-  else if (!r.items.length) body = `<div class="card hero"><div class="hm">${nongSvg('wink', 110)}</div><h2 style="margin:0">งวดนี้ไม่มีใครแก้อะไร</h2><div class="muted">งวด ${esc(r.label || r.code)} · ถ้ามีการแก้ จะขึ้นที่นี่พร้อมเหตุผล</div></div>`;
-  else body = `<div class="card"><h2>📝 ประวัติการแก้ไข · งวด ${esc(r.label || r.code)}</h2><div class="muted">ผู้จัดการแก้อะไร ทุกคนเห็นเหมือนกัน</div>
+  else if (!r.items.length) body = `<div class="card hero"><div class="hm">${nongSvg('wink', 110)}</div><h2 style="margin:0">งวดนี้ไม่มีใครแก้อะไร</h2><div class="muted">งวด ${esc(r.label || r.code)}</div></div>`;
+  else body = `<div class="card"><h2>📝 ประวัติการแก้ไข · งวด ${esc(r.label || r.code)}</h2>
     <div class="list">${r.items.map(auditItem).join('')}</div></div>`;
   const other = auditPeriod === 0 ? -1 : 0;
   document.getElementById('app').innerHTML =
@@ -1820,7 +1829,7 @@ function renderAudit() {
 }
 
 // ---------- ผู้จัดการ (สเปค 4.7) ----------
-let bossDate = '', bossOpen = '', mgReason = '', shiftWk = '', shiftSel = '';
+let setSub = '', bossDate = '', bossOpen = '', mgReason = '', shiftWk = '', shiftSel = '';
 async function loadBoss() {
   const k = bossTab, g = TUT_GEN;
   try {
@@ -1858,9 +1867,9 @@ function renderBoss() {
   else body = bossSetHtml(r);
   const app = document.getElementById('app');
   const scopeNote = S.me.scope ? `<div class="note" style="margin:0 0 10px">👁 เห็นเฉพาะพนักงานของ${esc(S.me.scope)} (คนประจำสาขา + คนที่มาช่วยวันนั้น)</div>` : '';   // รอบ A-4
-  const head = bossTab === 'home' ? '' : `<div class="bhead"><button class="back" data-s="home" id="bBack">‹ ${TITLES[bossTab] || ''}</button></div>`;   // รอบ 19i: กริด → เข้าหน้า → ‹ กลับ
+  const head = bossTab === 'home' ? '' : bossTab === 'set' ? `<div class="sethead"><button data-s="home" id="bBack" aria-label="กลับ">‹</button><b>⚙️ ตั้งค่า</b></div>` : `<div class="bhead"><button class="back" data-s="home" id="bBack">‹ ${TITLES[bossTab] || ''}</button></div>`;   // รอบ 19i: กริด → เข้าหน้า → ‹ กลับ
   app.innerHTML = head + scopeNote + body;
-  app.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { bossTab = b.dataset.s; bossOpen = ''; renderBoss(); loadBoss(); });
+  app.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { bossTab = b.dataset.s; bossOpen = ''; setSub = ''; renderBoss(); loadBoss(); });
   wireBoss(app);
   tutHook();
 }
@@ -1943,7 +1952,7 @@ function bossTodayHtml(r) {
       <div class="row" style="margin-top:10px"><button class="small-btn green" data-cy="${esc(c.id)}" style="flex:1">${armed === 'cy' + c.id ? 'แตะอีกครั้ง ยืนยัน' : 'อนุมัติ'}</button>
       <button class="small-btn red" data-cn="${esc(c.id)}" style="flex:1">${armed === 'cn' + c.id ? 'แตะอีกครั้ง' : 'ไม่อนุมัติ'}</button></div></div>`).join('')}
     ${S.canJoin ? `<div class="card"><div class="row" style="flex-wrap:nowrap"><div style="flex:1;min-width:0"><b>👤 คุณทำงานในร้านนี้ด้วย?</b>
-      <div class="muted" style="font-size:15px">ลงชื่อเป็นพนักงาน แล้วจะมีแท็บลงเวลาของตัวเอง</div></div>
+</div>
       <button class="small-btn" id="joinGo">ลงชื่อ</button></div></div>` : ''}
     <div class="card">
       ${items ? `<div class="list">${items}</div><div class="total"><span>OT คืนนี้</span><span class="num">${baht(r.totalOt)} บาท</span></div>` : '<div class="muted">ไม่มีใครต้องทำงานวันนี้</div>'}</div>
@@ -2029,7 +2038,7 @@ function holidayForm(r) {
 const lvReason = {};   // เหตุผลที่พิมพ์ค้างไว้ (กันหายตอนหน้าวาดใหม่หลังแตะครั้งแรก)
 function blockedCard() {
   const bl = (S.leaveCfg || {}).blocked || [];
-  return `<div class="card"><b>⛔ วันที่ห้ามลากิจ</b><div class="muted" style="font-size:15px;margin:4px 0 8px">ค่าเริ่มต้นลากิจได้ทุกวัน · วันที่ห้าม พนักงานยังขอได้ แต่ต้องรอผู้จัดการตัดสิน</div>
+  return `<div class="card"><b>⛔ วันที่ห้ามลากิจ</b>
     <div class="row"><input type="date" id="blkD" style="flex:1"><button class="small-btn" id="blkAdd">ห้ามวันนี้</button></div>
     ${bl.length ? `<div class="list" style="margin-top:8px">${bl.map(d => `<div class="item"><div class="main">${+String(d).slice(8)} ${MON[+String(d).slice(5, 7) - 1]}</div><button class="small-btn ghost" data-blkoff="${esc(d)}">เปิดให้ลา</button></div>`).join('')}</div>` : ''}</div>`;
 }
@@ -2077,7 +2086,7 @@ function bossShiftHtml(r) {
     <div class="card" style="padding:12px 8px"><table class="sgrid"><thead><tr><th class="nm"></th>${head}</tr></thead><tbody>${body}</tbody>
       <tfoot><tr><td class="nm" colspan="8" style="padding-top:8px">จำนวนคนต่อกะ</td></tr>${foot}</tfoot></table>
       <div class="muted" style="font-size:14px;margin:8px 4px 0">${r.shifts.map(x => `${esc(x.name)} ${esc(x.in)}–${esc(x.out)}`).join(' · ')} · แตะช่องวนเป็น ${esc(opts.join(' → '))}</div></div>
-    ${sel ? `<div class="card"><h2>${esc(sel.name)} · ทั้งสัปดาห์เป็น…</h2><div class="muted" style="font-size:15px;margin-bottom:8px">เปลี่ยนเฉพาะวันนี้เป็นต้นไป</div>
+    ${sel ? `<div class="card"><h2>${esc(sel.name)} · ทั้งสัปดาห์เป็น…</h2>
       <div class="row">${opts.map(o => `<button class="sft ${sftCls(o, r.shifts)}" data-sall="${esc(o)}" style="flex:1;min-height:52px;font-size:16px">${esc(o)}</button>`).join('')}</div></div>` : ''}`;
 }
 function sendShift(r, body, key) {
@@ -2149,33 +2158,43 @@ function bossSetHtml(r) {
   const gpsCard = `<div class="card"><h2>ตำแหน่งร้าน</h2>${r.hasGps ? '' : '<div class="note bad" style="margin:0 0 10px">ยังไม่ได้ตั้ง — พนักงานยังเข้างานไม่ได้</div>'}
       ${locBox('ol', r.gps || null, busy.gps)}</div>`;
   const link = S.liffLink || '';
-  return `<div class="card"><h2>ลิงก์ร้านให้พนักงาน</h2><div class="muted">ส่งลิงก์นี้ในกลุ่มร้าน พนักงานแตะแล้วเลือกชื่อตัวเอง</div>
+  const lk = `<div class="card"><h2>ลิงก์ร้านให้พนักงาน</h2>
       <div class="bigcode" style="font-size:26px;margin-top:6px">รหัสร้าน ${esc(S.shopId || '')}</div>
       ${link ? `<div class="row" style="margin-top:8px"><input value="${esc(link)}" readonly style="flex:1" id="shopLink"><button class="small-btn" id="cpLink">ก๊อป</button></div>` : ''}
-      <div class="note ok">ผูกกลุ่มไลน์ร้าน: เชิญบอท "โคตรพร้อม" เข้ากลุ่ม แล้วพิมพ์<br><b>ผูกร้าน ${esc(S.shopId || '')} ${esc(r.code || '')}</b></div></div>
-    ${r.hasGps ? '' : gpsCard}
-    <div class="card"><h2>👥 พนักงาน · ค่าแรง · ผู้จัดการ</h2><div class="muted" style="margin-bottom:4px">แตะ "ตั้งเป็นผู้จัดการ" ให้คนนั้นเห็นแท็บผู้จัดการ</div><div class="list">${emps}</div></div>
-    ${branchCard(r)}
-    <div class="more center">${moreBtn('set', 'รอบจ่าย · กะ · ตั้งค่าอื่นๆ')}</div>
-    ${moreBox('set', paySetHtml('os', r) + (r.hasGps ? gpsCard : '') +
-      `<div class="card"><h2>🔑 รหัส 4 ตัวของร้าน</h2><div class="clock" style="font-size:40px">${esc(r.code || '—')}</div>
-      <div class="row"><input id="newCode" inputmode="numeric" placeholder="รหัสใหม่ 4-8 หลัก" style="flex:1"><button class="small-btn" id="setCode">เปลี่ยน</button></div></div>` +
-
-      (r.deduct ? `<div class="card"><h2>📅 หักแรงต่อวัน</h2>${dedEd('od', r.deduct)}<button class="small-btn" id="odSave" style="width:100%;margin-top:10px">บันทึกตารางหักแรง</button></div>` : '') +
-      `<div class="card"><h2>⚙️ ตั้งค่าอื่นๆ · เปิด/ปิดฟีเจอร์</h2>` + setGroups(r.items) + '</div>')}`;
+      <div class="note ok">ผูกกลุ่มไลน์ร้าน: เชิญบอท "โคตรพร้อม" เข้ากลุ่ม แล้วพิมพ์<br><b>ผูกร้าน ${esc(S.shopId || '')} ${esc(r.code || '')}</b></div></div>`;
+  const empC = `<div class="card"><h2>👥 พนักงาน · ค่าแรง · ผู้จัดการ</h2><div class="list">${emps}</div></div>`;
+  const codeC = `<div class="card"><h2>🔑 รหัส 4 ตัวของร้าน</h2><div class="clock" style="font-size:40px">${esc(r.code || '—')}</div>
+      <div class="row"><input id="newCode" inputmode="numeric" placeholder="รหัสใหม่ 4-8 หลัก" style="flex:1"><button class="small-btn" id="setCode">เปลี่ยน</button></div></div>`;
+  const dedC = (r.deduct ? `<div class="card"><h2>📅 หักแรงต่อวัน</h2>${dedEd('od', r.deduct)}<button class="small-btn" id="odSave" style="width:100%;margin-top:10px">บันทึกตารางหักแรง</button></div>` : '');
+  const nNum = r.items.filter(x => !x.yesno).length;
+  const row = (go, ic, label, badge) => `<button class="setrow" data-ss="${go}"><span>${ic} ${label}</span><span>${badge ? `<b class="sbad">${badge}</b>` : ''}›</span></button>`;
+  const back = t => `<button class="back" data-ss="" id="ssBack" style="margin:0 0 8px">‹ ${t}</button>`;
+  if (setSub === 'emps') return back('พนักงาน · ค่าแรง') + empC;
+  if (setSub === 'branch') return back('สาขา') + branchCard(r);
+  if (setSub === 'gps') return back('ตำแหน่งร้าน') + gpsCard;
+  if (setSub === 'link') return back('ลิงก์ · รหัสร้าน') + lk + codeC;
+  if (setSub === 'pay') return back('รอบจ่าย · กะ') + paySetHtml('os', r);
+  if (setSub === 'ded' && r.deduct) return back('หักแรง') + dedC;
+  if (setSub === 'nums') return back('ตัวเลข · เวลา') + `<div class="card">${setGroups(r.items, false)}</div>`;
+  return `<div class="list srows">
+      ${row('emps', '👥', 'พนักงาน · ค่าแรง · ตำแหน่ง')}${row('branch', '🏬', 'สาขา', (r.branches || []).length || '')}
+      ${row('gps', '📍', 'ตำแหน่งร้าน', r.hasGps ? '' : 'ยังไม่ตั้ง')}${row('link', '🔗', 'ลิงก์ · รหัสร้าน')}
+      ${row('pay', '💵', 'รอบจ่าย · กะ')}${r.deduct ? row('ded', '📅', 'หักแรง') : ''}${nNum ? row('nums', '🔢', 'ตัวเลข · เวลา') : ''}</div>
+    ${setGroups(r.items, true)}`;
 }
 
 /** รอบ B-1: ตั้งค่าอื่นๆ แบ่งหมวด · สวิตช์ใช่/ไม่ ขึ้นก่อนช่องตัวเลข · ช่องว่าง = ค่าเริ่มต้นจากเซิร์ฟเวอร์ (def) */
 const SET_GRP_ORDER = ['เข้า-เลิกงาน', 'รูป', 'ลา', 'กลุ่มไลน์', 'OT และเงิน', 'สาขา', 'ระบบ', 'อื่นๆ'];
 const SET_GRP_ICON = { 'เข้า-เลิกงาน': '🕘', 'รูป': '📸', 'ลา': '📝', 'กลุ่มไลน์': '💬', 'OT และเงิน': '💰', 'สาขา': '🏬', 'ระบบ': '🛠', 'อื่นๆ': '⚙️' };
-function setGroups(items) {
-  const one = (x, i) => `<div class="item" style="flex-wrap:wrap">
+function setGroups(items, yn) {
+  const one = (x, i) => x.yesno
+    ? (() => { const on = (x.value || x.def || 'ใช่') === 'ใช่'; return `<div class="setrow sw-row"><span>${esc(x.key)}</span><button class="tgl${on ? ' on' : ''}" role="switch" aria-checked="${on}" aria-label="${esc(x.key)}" data-yn="${i}:${on ? 'ไม่' : 'ใช่'}"><i></i></button></div>`; })()
+    : `<div class="item" style="flex-wrap:wrap">
       <div class="main" style="min-width:60%"><div class="name">${esc(x.key)}</div>${x.hint ? `<div class="sub">${esc(x.hint)}</div>` : ''}</div>
-      ${x.yesno ? `<div class="seg" style="width:100%;margin:6px 0 0">${['ใช่', 'ไม่'].map(v => `<button data-yn="${i}:${v}" class="${(x.value || x.def || 'ใช่') === v ? 'on' : ''}">${v === 'ใช่' ? 'เปิด · ใช่' : 'ปิด · ไม่'}</button>`).join('')}</div>` :
-        `<div class="row" style="width:100%"><input id="set${i}" value="${esc(x.value)}" style="flex:1"><button class="small-btn" data-set="${i}">บันทึก</button></div>`}</div>`;
+        <div class="row" style="width:100%"><input id="set${i}" value="${esc(x.value)}" style="flex:1"><button class="small-btn" data-set="${i}">บันทึก</button></div></div>`;
   const grps = SET_GRP_ORDER.concat([...new Set(items.map(x => x.grp || 'อื่นๆ'))].filter(g => SET_GRP_ORDER.indexOf(g) < 0));
   return grps.map(g => {
-    const idx = items.map((x, i) => i).filter(i => (items[i].grp || 'อื่นๆ') === g).sort((a, b) => (items[b].yesno ? 1 : 0) - (items[a].yesno ? 1 : 0) || a - b);
+    const idx = items.map((x, i) => i).filter(i => (items[i].grp || 'อื่นๆ') === g && !!items[i].yesno === !!yn);
     return idx.length ? `<div class="setgrp">${SET_GRP_ICON[g] || '⚙️'} ${esc(g)}</div><div class="list">${idx.map(i => one(items[i], i)).join('')}</div>` : '';
   }).join('');
 }
@@ -2196,7 +2215,6 @@ function branchCard(r) {
       <div class="field"><span class="lb">ตำแหน่งสาขา</span>${locBox('br', e.lat ? { lat: e.lat, lng: e.lng } : null, busy.brgps)}</div>
       <div class="row" style="flex-wrap:nowrap"><div class="field" style="flex:1"><label for="brIn">เวลาเข้างาน</label><input type="time" id="brIn" value="${esc(e.in)}"></div>
         <div class="field" style="flex:1"><label for="brClose">เวลาปิดร้าน</label><input type="time" id="brClose" value="${esc(e.close)}"></div></div>
-      <div class="help" style="margin-top:-6px">เว้นว่าง = ใช้เวลาของร้านหลัก (เข้า ${esc(m.in)} · ปิด ${esc(m.close)})</div>
       <div class="field"><label for="brRad">รัศมี (เมตร)</label><input id="brRad" type="number" inputmode="numeric" min="100" value="${esc(e.radius)}" placeholder="ว่าง = ${esc(String(m.radius))} ตามร้าน"></div>
       <div class="field" style="margin:0"><span class="lb">วันหยุดของสาขา</span>
         <div class="seg" style="margin:0 0 8px"><button data-bro="shop" class="${shopOff ? 'on' : ''}">ตามร้านหลัก (${esc(m.off || 'ไม่มี')})</button><button data-bro="own" class="${shopOff ? '' : 'on'}">ตั้งเอง</button></div>
@@ -2205,7 +2223,6 @@ function branchCard(r) {
       ${e.old ? `<button class="small-btn red" id="brDel" style="width:100%;margin-top:10px">${armed === 'brDel' ? 'แตะอีกครั้ง ลบสาขา' : 'ลบสาขานี้'}</button>` : ''}</div>`;
   }
   return `<div class="card"><h2>🏬 สาขา</h2>
-    <div class="muted" style="font-size:16px">${bs.length ? 'พนักงานเข้างานได้เฉพาะสาขาประจำ · อยากให้ไปช่วยสาขาอื่นได้ เปิด "ทำงานข้ามสาขา" ในตั้งค่าอื่นๆ' : 'มีร้านเดียว = ไม่ต้องทำอะไร · เปิดสาขาใหม่ กดเพิ่มสาขาได้เลย'}</div>
     ${bs.length ? `<div class="list" style="margin-top:6px"><div class="item"><div class="main"><div class="name">🏠 ${esc(r.mainName)}</div><div class="sub">ร้านหลัก · ตามค่าของร้าน</div></div></div>${list}</div>
       <div class="row" style="margin-top:8px"><input id="brMain" value="${esc(r.mainName)}" maxlength="30" style="flex:1" aria-label="ชื่อสาขาหลัก"><button class="small-btn ghost" id="brMainGo">เปลี่ยนชื่อสาขาหลัก</button></div>` : ''}
     ${brEdit && !brEdit.old ? form : `<button class="small-btn" id="brAdd" style="width:100%;margin-top:10px">＋ เพิ่มสาขา</button>`}
@@ -2338,6 +2355,7 @@ function wireBoss(app) {
     if (pu) pu.onclick = () => twoTap('undoP', async () => { await act('undoPeriod'); loadBoss(); });
   }
   if (bossTab === 'set') {
+    app.querySelectorAll('[data-ss]').forEach(b => b.onclick = () => { setSub = b.dataset.ss; renderBoss(); window.scrollTo(0, 0); });
     const ods = document.getElementById('odSave');
     if (ods) ods.onclick = async () => { const res = await act('setDeduct', { rows: readDed('od', r.deduct) }); if (res && res.ok) { r.deduct = res.deduct; renderBoss(); } };
     app.querySelectorAll('[data-yn]').forEach(b => b.onclick = async () => {
@@ -2490,7 +2508,7 @@ function shiftEd(p, st) {
       <input type="checkbox" class="sw" id="${p}_on" ${st.on ? 'checked' : ''} aria-label="ร้านนี้ทำงานเป็นกะ"></div>
     ${st.on ? `<div class="tune blk">${rows}
       <button class="small-btn ghost" id="${p}_add" style="width:100%">＋ เพิ่มกะ</button>
-      <div class="muted" style="font-size:15px;margin-top:8px">เวลาเลิกน้อยกว่าเวลาเข้า = ข้ามเที่ยงคืน (เช่น ดึก 22:00–06:00) · OT นับเมื่อเลยเวลาเลิกกะของตัวเอง</div></div>` : ''}`;
+</div>` : ''}`;
 }
 function wireShiftEd(p, st, redraw) {
   const on = document.getElementById(p + '_on');
@@ -2526,7 +2544,7 @@ function paySetHtml(p, r) {
       ${r.cycle.pending ? `<div class="note warn">รอบใหม่เริ่ม ${esc(dmy(r.cycle.pending.from))} · ${esc(r.cycle.pending.text)}</div>` : ''}
       <div class="gap" style="height:8px"></div>${cycleBox(p + 'c', e.cyc, e.open)}
       <button class="small-btn" id="${p}_cySave" style="width:100%;margin-top:12px">บันทึกรอบจ่าย</button>
-      <div class="muted" style="font-size:15px;margin-top:6px">ร้านที่มีข้อมูลแล้ว = เริ่มใช้งวดหน้า (งวดนี้ยังคิดแบบเดิม ไม่ทับกัน)</div></div>
+</div>
     <div class="card" style="padding:6px 18px 14px">${shiftEd(p + 's', e.sh)}<div class="err" id="${p}_shErr"></div>
       <button class="small-btn" id="${p}_shSave" style="width:100%;margin-top:6px">บันทึกกะ</button></div>`;
 }
@@ -3117,20 +3135,21 @@ var LESSONS = {
     END('เย้~ ติ๊กใบลาเป็นแล้ว!')] },
   'boss.set': { title: 'ตั้งค่าร้าน', keys: ['boss.set'], ok: () => !!(S.me.boss && S.me.owner), steps: [
     { say: 'หน้านี้ตั้งค่าร้าน เฉพาะเจ้าของเห็นน้า', sub: 'นี่เป็นการฝึก แตะบันทึกในโหมดฝึก ค่าจริงไม่เปลี่ยน', next: 'เริ่มเลย' },
-    { sel: '#app .card', mood: 'happy', say: 'ลิงก์และรหัสร้าน ส่งลิงก์นี้ในกลุ่มไลน์ร้าน', sub: 'พนักงานแตะลิงก์แล้วเลือกชื่อตัวเอง · แตะ "ก๊อป" เพื่อคัดลอก', next: 'เข้าใจแล้ว' },
+    { sel: '#app .srows', nw: 'j', mood: 'happy', say: 'แถวที่มี › แตะเข้าไปตั้งค่าเรื่องนั้นได้', sub: 'พนักงาน · สาขา · ตำแหน่งร้าน · ลิงก์ · รอบจ่าย · หักแรง · ตัวเลข', next: 'เข้าใจแล้ว' },
+    { sel: '#app .tgl', opt: 1, nw: 'j', mood: 'wink', say: 'สวิตช์ = เปิด/ปิดฟีเจอร์ แตะแล้วเปลี่ยนทันที', sub: 'สีเขียว = เปิด · สีเทา = ปิด · ไม่แน่ใจข้อไหน ถามโคตรพร้อมก่อนเปลี่ยนน้า', next: 'เข้าใจแล้ว' },
+    { sel: '#app [data-ss="emps"]', tap: 1, mood: 'wink', say: 'แตะ "พนักงาน" เพื่อตั้งค่าแรงและตำแหน่ง' },
     { sel: '#w0', type: 1, mood: 'search', say: 'ค่าแรงต่อวันของแต่ละคน แก้ตัวเลขในช่องนี้', sub: 'ลองพิมพ์ตัวเลขดู' },
     { sel: '#app [data-wage="0"]', tap: 1, mood: 'wink', say: 'แล้วแตะ "บันทึก" ที่แถวเดียวกัน' },
     { sel: '#app [id^="sal"]', opt: 1, nw: 'g', mood: 'search', say: 'คนรับเงินเดือน ใส่ยอดต่อเดือนช่องนี้', sub: '0 = รับรายวันตามช่องด้านบน', next: 'เข้าใจแล้ว' },
-    { sel: '#app [data-ft]', opt: 1, nw: 'g', mood: 'happy', say: '"เวลาอิสระ" = เข้างานเวลาไหนก็ได้ ไม่นับสาย ไม่คิด OT', sub: 'เหมาะกับพนักงานออฟฟิศ · แตะเพื่อเปิด/ปิด', next: 'เข้าใจแล้ว' },
-    { sel: '#app [data-role]', opt: 1, when: () => !CO(), mood: 'search', say: '"ตั้งเป็นผู้จัดการ" = ให้คนนั้นแก้เวลาและติ๊กใบลาได้', sub: 'แตะอีกครั้งเพื่อถอดได้', next: 'เข้าใจแล้ว' },
-    { sel: '#app [data-rl]', opt: 1, nw: 'g', when: CO, mood: 'search', say: 'เลือกตำแหน่ง: ผู้จัดการบริษัท = อนุมัติลา ดูทุกสาขา · ฝ่ายบัญชี = เห็นเงิน · ผู้จัดการสาขา = ป้ายตำแหน่ง',
-      sub: 'ผู้จัดการสาขาใช้งานเหมือนพนักงาน · คนลงทะเบียนเองเลือกตำแหน่งเองได้ ตรวจรายชื่อตรงนี้', next: 'เข้าใจแล้ว' },
+    { sel: '#app [data-ft]', opt: 1, nw: 'g', mood: 'happy', say: '"เวลาอิสระ" = เข้างานเวลาไหนก็ได้ ไม่นับสาย ไม่คิด OT', sub: 'เหมาะกับพนักงานออฟฟิศ', next: 'เข้าใจแล้ว' },
+    { sel: '#app [data-role]', opt: 1, when: () => !CO(), mood: 'search', say: '"ตั้งเป็นผู้จัดการ" = ให้คนนั้นแก้เวลาและติ๊กใบลาได้', sub: 'แตะอีกครั้งเพื่อถอด', next: 'เข้าใจแล้ว' },
+    { sel: '#app [data-rl]', opt: 1, nw: 'g', when: CO, mood: 'search', say: 'เลือกตำแหน่ง: ผู้จัดการบริษัท = อนุมัติลา ดูทุกสาขา · ฝ่ายบัญชี = เห็นเงิน',
+      sub: 'ผู้จัดการสาขาใช้งานเหมือนพนักงาน · ตรวจรายชื่อตรงนี้', next: 'เข้าใจแล้ว' },
     { sel: '#app [data-ebr]', opt: 1, nw: 'g', mood: 'happy', say: 'สาขาประจำของแต่ละคน ใช้คิดสายและแยกรายงาน', next: 'เข้าใจแล้ว' },
-    { sel: '#brAdd', opt: 1, mood: 'happy', say: 'มีหลายสาขา แตะ "เพิ่มสาขา" แล้วตั้งตำแหน่งของสาขานั้น', next: 'เข้าใจแล้ว' },
-    { sel: '#app [data-more="set"]', tap: 1, mood: 'wink', say: 'รอบจ่าย กะ และตั้งค่าอื่นๆ อยู่ในปุ่มนี้ แตะเลย' },
-    { sel: '#newCode', opt: 1, mood: 'search', say: 'รหัสร้าน ใช้ตอนพนักงานใหม่ลงทะเบียน เปลี่ยนได้ที่นี่', sub: 'เปลี่ยนแล้วบอกรหัสใหม่ให้คนที่ยังไม่ลงทะเบียน', next: 'เข้าใจแล้ว' },
-    { sel: '#app [data-yn], #app [data-set]', opt: 1, mood: 'happy', say: 'สวิตช์เปิด/ปิดฟีเจอร์ แบ่งเป็นหมวด แต่ละข้อมีคำอธิบายใต้ชื่อ',
-      sub: 'ปุ่ม "เปิด · ใช่" / "ปิด · ไม่" · ไม่แน่ใจข้อไหน ถามโคตรพร้อมก่อนเปลี่ยนน้า', next: 'เข้าใจแล้ว' },
+    { sel: '#ssBack', tap: 1, mood: 'wink', say: 'แตะ ‹ เพื่อกลับหน้าตั้งค่า' },
+    { sel: '#app [data-ss="link"]', tap: 1, mood: 'happy', say: 'แตะ "ลิงก์ · รหัสร้าน"' },
+    { sel: '#app .bigcode', mood: 'search', say: 'ลิงก์และรหัสร้าน ส่งลิงก์ในกลุ่มไลน์ร้าน พนักงานแตะแล้วเลือกชื่อตัวเอง', next: 'เข้าใจแล้ว' },
+    { sel: '#newCode', opt: 1, mood: 'search', say: 'รหัส 4 ตัว ใช้ตอนพนักงานใหม่ลงทะเบียน เปลี่ยนได้ที่นี่', sub: 'เปลี่ยนแล้วบอกรหัสใหม่ให้คนที่จะลงทะเบียน', next: 'เข้าใจแล้ว' },
     END('เย้~ รู้จักหน้าตั้งค่าแล้ว!')] },
   'boss.pay': { title: 'จ่ายเงิน', keys: ['boss.pay'], ok: () => !!S.me.boss && S.me.money !== false, steps: [
     { say: 'หน้านี้ดูยอดเงินของทุกคน แล้วปิดงวด', sub: 'นี่เป็นการฝึก ตัวเลขเป็นตัวอย่าง ปิดงวดในโหมดฝึกไม่เกิดจริง', next: 'เริ่มเลย' },
