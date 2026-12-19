@@ -207,6 +207,10 @@
   /* ---------- แถบเตือนค่าบริการ ---------- */
   #bill { max-width: 560px; margin: 4px auto 0; padding: 0 16px; }
   #bill .bar { display: flex; gap: 10px; align-items: center; padding: 12px 14px; border-radius: 20px; font-weight: 700; font-size: 17px; line-height: 1.4; }
+  #upd .bar { display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-radius: 20px; font-weight: 700; font-size: 17px; background: var(--ok-soft, #E7F6EC); border: 2px solid #BFE3CB; margin-bottom: 8px; }
+  #upd .bar button { margin-left: auto; }
+  .repbtn { background: none; border: 0; color: inherit; text-decoration: underline; font: inherit; padding: 6px; min-height: 0; }
+  .setgrp { margin: 14px 0 4px; font-weight: 800; font-size: 17px; }
   #bill .bar.due { background: var(--warn-soft); color: var(--warn); border: 2px solid #F4DE9C; }
   #bill .bar.overdue { background: var(--bad-soft); color: var(--bad); border: 2px solid #F5C2BB; }
   #bill .bar small { display: block; font-weight: 600; font-size: 15px; }
@@ -341,6 +345,7 @@
   <button class="adminbtn" id="adminBtn" hidden>แอดมิน</button>
 </header>
 <div id="bill" hidden></div>
+<div id="upd" hidden></div>
 <main id="app"><div class="loading"><div class="bowl"></div><div class="shadow"></div><div class="msg">น้องพร้อมวิ่งมาแล้วน้า~</div><div class="dots"><span></span><span></span><span></span></div></div><div class="skel s2"></div><div class="skel"></div><div class="skel s3"></div></main>
 <nav class="tabs" id="tabs" hidden></nav>
 <div id="toast"></div>
@@ -362,7 +367,7 @@ const MON = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','ม�
 const MON_FULL = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 
 let S = null;            // สถานะล่าสุดจากเซิร์ฟเวอร์
-const APP_V = '2026-12-19d';
+const APP_V = '2026-12-19e';
 const KS = ':' + String(API_URL).slice(-24);   // ต่อท้ายคีย์ localStorage ทุกตัว กันชนกับระบบอื่นที่ใช้โดเมน github.io เดียวกัน
 const LK = 'kp.liff:' + String(API_URL).slice(-24);   // คีย์จำ LIFF ID แยกตามระบบ   // รุ่นหน้าแอป — ขึ้นท้ายจอ ไว้เช็คว่าอัปไฟล์ใหม่ขึ้น GitHub แล้วจริง (แก้ทุกครั้งที่ปล่อยรุ่นใหม่)
 /** ป้ายท้ายจอ: รุ่นหน้าแอป + เปิดจากที่ไหน (กลุ่ม = กดเข้างานแล้วแจ้งกลุ่มเองได้) */
@@ -393,7 +398,7 @@ function appFoot() {
   let t = '';
   try { t = (liff.getContext() || {}).type || ''; } catch (e) {}
   const where = { group: 'กลุ่ม ✓', room: 'กลุ่ม ✓', utou: 'แชทส่วนตัว', external: 'นอกไลน์', none: 'นอกไลน์' }[t] || (t || 'ไม่ทราบ');
-  return `<div class="muted center" style="font-size:12px;margin-top:16px"><span id="vTap">หน้าแอป ${APP_V}</span> · 📡 เปิดจาก: ${esc(where)}${liffOdd() ? ' · ⚠️ LIFF ไม่ตรง' : ''}</div>`;
+  return `<div class="center" style="margin-top:14px"><button class="repbtn muted" id="repBtn">🆘 แจ้งปัญหา</button></div><div class="muted center" style="font-size:12px;margin-top:4px"><span id="vTap">หน้าแอป ${APP_V}</span> · 📡 เปิดจาก: ${esc(where)}${liffOdd() ? ' · ⚠️ LIFF ไม่ตรง' : ''}</div>`;
 }
 /** LIFF ที่เปิดอยู่จริง ≠ LIFF ที่ใช้ init → ส่งเข้ากลุ่มไม่ได้ (INVALID_ARGUMENT) · คืน '' ถ้าตรงกัน */
 function liffOdd() {
@@ -555,7 +560,7 @@ function fatal(msg) {
 async function api(action, extra) {
   if (PRACTICE && !TUT_READ[action]) return practiceApi(action, extra);   // 🎓 โหมดฝึก: งานเขียนทุกอย่างไม่ออกจากเครื่อง
   await ready;                                         // กดก่อน LINE พร้อม → รอ token (เวลาที่แตะอยู่ใน extra แล้ว)
-  const body = JSON.stringify(Object.assign({ action, idToken, shop: SHOP }, extra || {}));
+  const body = JSON.stringify(Object.assign({ action, idToken, shop: SHOP, v: APP_V }, extra || {}));
   const t0 = performance.now();
   const res = await fetch(API_URL + '?api=1', { method: 'POST', body });   // text/plain → ไม่ต้อง preflight
   const j = await res.json();
@@ -647,6 +652,7 @@ async function act(action, extra, optimistic) {
     return null;
   }
   clearPending(action);
+  if (res.update) { MUST_UPD = true; renderUpd(); }
   if (res.ok && action !== 'setSetting' && action !== 'setRole') moreOpen = '';
   if (res.state && res.state.ok) setState(res.state); else render();
   if ((res.text || res.error) && showDone(action, res, apiMs)) { /* จอยืนยันเต็มจอแทน toast */ }
@@ -742,6 +748,100 @@ function renderBill() {
   el.innerHTML = `<div class="bar ${b.state}">${nongSvg(b.state === 'due' ? 'sweat' : 'sad', 44)}<div>${esc(head)}
     <small>${b.fee ? 'ค่าบริการ ' + esc(b.fee) + ' บาท/เดือน · ' : ''}${b.pay ? 'ชำระที่ ' + esc(b.pay) : 'แจ้งเจ้าของร้านให้ชำระนะ'}</small></div></div>`;
 }
+
+// ---------- รอบ B-1: ปุ่มอัปเดต ----------
+// เซิร์ฟเวอร์บอกรุ่นล่าสุด (appLatest) · รุ่นต่ำสุดที่ยังบันทึกได้ (appMin) · เทียบเป็นข้อความ (รุ่น = ปี-เดือน-วัน+ตัวอักษร)
+let MUST_UPD = false;
+function doUpdate() {
+  const u = new URL(location.href);
+  u.searchParams.set('_v', (S && S.appLatest) || String(Date.now()));   // ใส่ค่าต่อท้าย → ไม่ใช้หน้าเก่าที่จำไว้
+  location.replace(u.toString());
+}
+function renderUpd() {
+  const el = document.getElementById('upd');
+  if (!el) return;
+  const latest = S && S.appLatest, min = S && S.appMin;
+  const must = MUST_UPD || (min && APP_V < min);
+  const old = document.getElementById('updSheet');
+  if (must && !old) {
+    const d = document.createElement('div'); d.id = 'updSheet'; d.className = 'bindsh';
+    d.innerHTML = `<div class="bindcard"><div class="hm">${nongSvg('sweat', 90)}</div><h2>มีแอปรุ่นใหม่ ต้องอัปเดตก่อน</h2>
+      <div class="muted">รุ่นในเครื่องนี้ ${APP_V} เก่าเกินไปแล้ว แตะปุ่มด้านล่าง ใช้เวลาไม่กี่วินาที</div>
+      <button class="btn" id="updGo" style="margin-top:12px">🔄 อัปเดตเลย</button></div>`;
+    document.body.appendChild(d);
+    document.getElementById('updGo').onclick = e => { e.target.textContent = 'กำลังโหลด…'; e.target.disabled = true; doUpdate(); };
+  }
+  if (!must && latest && APP_V < latest && tab !== 'admin') {
+    if (el.hidden) {
+      el.hidden = false;
+      el.innerHTML = `<div class="bar">🔄 มีแอปรุ่นใหม่<button class="small-btn" id="updBtn">อัปเดต</button></div>`;
+      document.getElementById('updBtn').onclick = e => { e.target.textContent = 'กำลังโหลด…'; e.target.disabled = true; doUpdate(); };
+    }
+  } else if (!el.hidden) { el.hidden = true; el.innerHTML = ''; }
+}
+
+// ---------- รอบ B-1: แจ้งปัญหา (ทุกคน) → ชีตกลางของผู้ให้บริการ ----------
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#repBtn')) reportOpen(); });
+function devInfo() { return (navigator.userAgent || '').slice(0, 200); }
+function speedTxt() { return SPEED.slice(-5).map(r => r.a + ' ' + (r.t / 1000).toFixed(1) + 'วิ' + (r.s ? '(' + (r.s / 1000).toFixed(1) + ')' : '')).join(' · '); }
+/** รูปหน้าจอ → jpeg ไม่เกินขนาดที่เซิร์ฟเวอร์รับ (ย่อด้านยาว 1100 แล้วลดคุณภาพทีละขั้น) */
+function shotJpeg(file) {
+  return new Promise((ok, no) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      const k = Math.min(1, 1100 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+      c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      let q = 0.8, out = c.toDataURL('image/jpeg', q);
+      while (out.length > 190000 && q > 0.3) { q -= 0.15; out = c.toDataURL('image/jpeg', q); }
+      out.length > 190000 ? no(new Error('รูปใหญ่เกินไป')) : ok(out);
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); no(new Error('เปิดรูปไม่ได้')); };
+    im.src = url;
+  });
+}
+function reportOpen() {
+  const old = document.getElementById('repSheet'); if (old) old.remove();
+  const d = document.createElement('div'); d.id = 'repSheet'; d.className = 'bindsh';
+  d.innerHTML = `<div class="bindcard" style="text-align:left"><h2 style="margin:0 0 6px">🆘 แจ้งปัญหา</h2>
+    <div class="muted" style="font-size:15px">เล่าว่ากดอะไร แล้วเกิดอะไรขึ้น · ส่งถึงทีมที่ดูแลระบบ (ไม่ขึ้นในกลุ่ม)</div>
+    <textarea id="repTxt" rows="4" maxlength="1000" style="width:100%;margin:8px 0;font-size:17px" placeholder="เช่น กดเข้างานแล้วหมุนค้าง ไม่ขึ้นอะไรเลย"></textarea>
+    <label class="small-btn ghost" style="display:inline-block">📷 แนบรูปหน้าจอ (ถ้ามี)<input type="file" id="repPic" accept="image/*" hidden></label>
+    <div id="repPicName" class="muted" style="font-size:14px;margin:4px 0"></div>
+    <div class="muted" style="font-size:13px">ระบบแนบรุ่นแอป ชื่อร้าน ชนิดมือถือ และความเร็ว 5 ครั้งล่าสุดให้เอง</div>
+    <div id="repMsg" class="note" hidden></div>
+    <div class="row" style="margin-top:10px"><button class="btn" id="repSend" style="flex:1">ส่ง</button><button class="btn ghost" id="repX" style="flex:1">ปิด</button></div></div>`;
+  document.body.appendChild(d);
+  const $ = id => document.getElementById(id);
+  let pic = '';
+  $('repX').onclick = () => d.remove();
+  $('repPic').onchange = async () => {
+    const f = $('repPic').files && $('repPic').files[0]; if (!f) return;
+    $('repPicName').textContent = 'กำลังย่อรูป…';
+    try { pic = await shotJpeg(f); $('repPicName').textContent = '✅ แนบรูปแล้ว'; } catch (e) { pic = ''; $('repPicName').textContent = '⚠️ ' + e.message + ' (ส่งข้อความอย่างเดียวได้)'; }
+  };
+  $('repSend').onclick = async () => {
+    const text = $('repTxt').value.trim(), msg = $('repMsg'), btn = $('repSend');
+    if (!text) { msg.hidden = false; msg.className = 'note bad'; msg.textContent = 'พิมพ์เล่าปัญหาสั้นๆ ก่อนนะ'; return; }
+    btn.disabled = true; btn.textContent = 'กำลังส่ง…';
+    let r = null;
+    try { r = await api('report', { text, photo: pic, ua: devInfo(), speed: speedTxt(), rid: 'rp' + Date.now() }); } catch (e) {}
+    btn.disabled = false; btn.textContent = 'ส่ง';
+    msg.hidden = false;
+    if (r && r.ok) { msg.className = 'note ok'; msg.textContent = r.text; btn.hidden = true; $('repTxt').disabled = true; }
+    else { msg.className = 'note bad'; msg.textContent = (r && (r.text || r.error)) || '📶 ส่งไม่สำเร็จ เน็ตไม่เสถียร ลองกดส่งอีกครั้ง'; }
+  };
+}
+// error บนมือถือ → ส่งเข้าชีตเองเงียบๆ (ไม่มีข้อความที่พนักงานพิมพ์ · ครั้งละไม่เกิน 5 เรื่องต่อการเปิดแอป · เรื่องเดิมส่งครั้งเดียว)
+const ERR_SENT = {}; let errN = 0;
+function errSend(msg, where) {
+  msg = String(msg || '').slice(0, 300);
+  if (!msg || ERR_SENT[msg] || errN >= 5 || PRACTICE || typeof idToken === 'undefined' || !idToken) return;
+  ERR_SENT[msg] = 1; errN++;
+  try { api('errLog', { msg, where: String(where || '').slice(0, 200), ua: devInfo(), speed: speedTxt() }).catch(() => {}); } catch (e) {}
+}
+window.addEventListener('error', e => errSend(e.message, (e.filename || '').split('/').pop() + ':' + e.lineno + ':' + e.colno));
+window.addEventListener('unhandledrejection', e => { const r = e.reason; errSend(r && r.message ? r.message : String(r), r && r.stack ? String(r.stack).split('\n')[1] : ''); });
 
 /**
  * ช่องตั้งตำแหน่งร้าน: วางลิงก์ Google Maps / พิมพ์พิกัด (ทำที่ไหนก็ได้) หรือกด "ใช้ตำแหน่งตอนนี้" (ต้องอยู่ที่ร้าน)
@@ -871,7 +971,7 @@ function render() {
   adminButton();
   if (tab === 'admin') return renderAdmin();
   moreReset(tab + '/' + bossTab + '/' + bossOpen);
-  renderBill();
+  renderBill(); renderUpd();
   if (!S) return;
   document.getElementById('title').textContent = (S.shop || '') + ' · โคตรพร้อม';
   if (!S.registered) { document.getElementById('who').textContent = 'ยินดีต้อนรับ'; return renderRegister(); }
@@ -1936,10 +2036,22 @@ function bossSetHtml(r) {
       <div class="row"><input id="newCode" inputmode="numeric" placeholder="รหัสใหม่ 4-8 หลัก" style="flex:1"><button class="small-btn" id="setCode">เปลี่ยน</button></div></div>` +
 
       (r.deduct ? `<div class="card"><h2>📅 หักแรงต่อวัน</h2>${dedEd('od', r.deduct)}<button class="small-btn" id="odSave" style="width:100%;margin-top:10px">บันทึกตารางหักแรง</button></div>` : '') +
-      `<div class="card"><h2>⚙️ ตั้งค่าอื่นๆ</h2><div class="list">` + r.items.map((x, i) => `<div class="item" style="flex-wrap:wrap">
+      `<div class="card"><h2>⚙️ ตั้งค่าอื่นๆ · เปิด/ปิดฟีเจอร์</h2>` + setGroups(r.items) + '</div>')}`;
+}
+
+/** รอบ B-1: ตั้งค่าอื่นๆ แบ่งหมวด · สวิตช์ใช่/ไม่ ขึ้นก่อนช่องตัวเลข · ช่องว่าง = ค่าเริ่มต้นจากเซิร์ฟเวอร์ (def) */
+const SET_GRP_ORDER = ['เข้า-เลิกงาน', 'รูป', 'ลา', 'กลุ่มไลน์', 'OT และเงิน', 'สาขา', 'ระบบ', 'อื่นๆ'];
+const SET_GRP_ICON = { 'เข้า-เลิกงาน': '🕘', 'รูป': '📸', 'ลา': '📝', 'กลุ่มไลน์': '💬', 'OT และเงิน': '💰', 'สาขา': '🏬', 'ระบบ': '🛠', 'อื่นๆ': '⚙️' };
+function setGroups(items) {
+  const one = (x, i) => `<div class="item" style="flex-wrap:wrap">
       <div class="main" style="min-width:60%"><div class="name">${esc(x.key)}</div>${x.hint ? `<div class="sub">${esc(x.hint)}</div>` : ''}</div>
-      ${x.yesno ? `<div class="seg" style="width:100%;margin:6px 0 0">${['ใช่', 'ไม่'].map(v => `<button data-yn="${i}:${v}" class="${(x.value || (['ข้อความแบบการ์ด', 'ถ่ายรูปตอนเข้างาน', 'ทำงานข้ามสาขา'].indexOf(x.key) >= 0 ? 'ไม่' : 'ใช่'))   /* ช่องว่าง = ค่าเดิมของระบบ */ === v ? 'on' : ''}">${v}</button>`).join('')}</div>` :
-        `<div class="row" style="width:100%"><input id="set${i}" value="${esc(x.value)}" style="flex:1"><button class="small-btn" data-set="${i}">บันทึก</button></div>`}</div>`).join('') + '</div></div>')}`;
+      ${x.yesno ? `<div class="seg" style="width:100%;margin:6px 0 0">${['ใช่', 'ไม่'].map(v => `<button data-yn="${i}:${v}" class="${(x.value || x.def || 'ใช่') === v ? 'on' : ''}">${v === 'ใช่' ? 'เปิด · ใช่' : 'ปิด · ไม่'}</button>`).join('')}</div>` :
+        `<div class="row" style="width:100%"><input id="set${i}" value="${esc(x.value)}" style="flex:1"><button class="small-btn" data-set="${i}">บันทึก</button></div>`}</div>`;
+  const grps = SET_GRP_ORDER.concat([...new Set(items.map(x => x.grp || 'อื่นๆ'))].filter(g => SET_GRP_ORDER.indexOf(g) < 0));
+  return grps.map(g => {
+    const idx = items.map((x, i) => i).filter(i => (items[i].grp || 'อื่นๆ') === g).sort((a, b) => (items[b].yesno ? 1 : 0) - (items[a].yesno ? 1 : 0) || a - b);
+    return idx.length ? `<div class="setgrp">${SET_GRP_ICON[g] || '⚙️'} ${esc(g)}</div><div class="list">${idx.map(i => one(items[i], i)).join('')}</div>` : '';
+  }).join('');
 }
 
 /** 🏬 สาขา (เจ้าของ): รายการ + แก้/เพิ่ม · ค่าที่เว้นว่าง = ใช้ค่าของร้านหลัก */
