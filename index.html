@@ -367,7 +367,7 @@ const MON = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','ม�
 const MON_FULL = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 
 let S = null;            // สถานะล่าสุดจากเซิร์ฟเวอร์
-const APP_V = '2026-12-19f';
+const APP_V = '2026-12-19g';
 const KS = ':' + String(API_URL).slice(-24);   // ต่อท้ายคีย์ localStorage ทุกตัว กันชนกับระบบอื่นที่ใช้โดเมน github.io เดียวกัน
 const LK = 'kp.liff:' + String(API_URL).slice(-24);   // คีย์จำ LIFF ID แยกตามระบบ   // รุ่นหน้าแอป — ขึ้นท้ายจอ ไว้เช็คว่าอัปไฟล์ใหม่ขึ้น GitHub แล้วจริง (แก้ทุกครั้งที่ปล่อยรุ่นใหม่)
 /** ป้ายท้ายจอ: รุ่นหน้าแอป + เปิดจากที่ไหน (กลุ่ม = กดเข้างานแล้วแจ้งกลุ่มเองได้) */
@@ -400,6 +400,18 @@ function appFoot() {
   const where = { group: 'กลุ่ม ✓', room: 'กลุ่ม ✓', utou: 'แชทส่วนตัว', external: 'นอกไลน์', none: 'นอกไลน์' }[t] || (t || 'ไม่ทราบ');
   return `<div class="center" style="margin-top:14px"><button class="repbtn muted" id="repBtn">🆘 แจ้งปัญหา</button></div><div class="muted center" style="font-size:12px;margin-top:4px"><span id="vTap">หน้าแอป ${APP_V}</span> · 📡 เปิดจาก: ${esc(where)}${liffOdd() ? ' · ⚠️ LIFF ไม่ตรง' : ''}</div>`;
 }
+/** รอบ C-2: ปุ่ม 🆘 + ป้ายรุ่น ท้ายทุกหน้า (ผู้จัดการ ของฉัน ประวัติ ขอลา แอดมิน เปิดร้าน ฯลฯ) · หน้าที่วาดท้ายเองแล้ว (ลงเวลา/ลงทะเบียน) ไม่ซ้ำ */
+(function () {
+  const app = document.getElementById('app');
+  if (!app || typeof MutationObserver === 'undefined') return;
+  let busyFoot = false;
+  new MutationObserver(() => {
+    if (busyFoot || !app.firstElementChild || app.querySelector('#repBtn')) return;
+    busyFoot = true;
+    try { app.insertAdjacentHTML('beforeend', appFoot()); } catch (e) {}
+    busyFoot = false;
+  }).observe(app, { childList: true });
+})();
 /** LIFF ที่เปิดอยู่จริง ≠ LIFF ที่ใช้ init → ส่งเข้ากลุ่มไม่ได้ (INVALID_ARGUMENT) · คืน '' ถ้าตรงกัน */
 function liffOdd() {
   try { const id = (liff.getContext() || {}).liffId; return id && LIFF_ID && id !== LIFF_ID ? `LIFF ที่เปิด ${id} ≠ ที่ใช้ ${LIFF_ID}` : ''; } catch (e) { return ''; }
@@ -800,10 +812,16 @@ function shotJpeg(file) {
     im.src = url;
   });
 }
+/** รอบ C-2: น้องพร้อมบอกวิธีใช้หน้าเล็ก (กล้อง · แจ้งปัญหา) ครั้งแรกครั้งเดียว ต่อบัญชีไลน์ */
+function tipOnce(k, text, dark) {
+  if (PRACTICE || tutLearned(k)) return '';
+  tutMark([k]);
+  return `<div class="row" style="flex-wrap:nowrap;gap:8px;align-items:center;max-width:420px;margin:0 0 8px;${dark ? 'color:#fff' : ''}">${nongSvg('happy', 52)}<div style="font-size:16px;text-align:left">${esc(text)}</div></div>`;
+}
 function reportOpen() {
   const old = document.getElementById('repSheet'); if (old) old.remove();
   const d = document.createElement('div'); d.id = 'repSheet'; d.className = 'bindsh';
-  d.innerHTML = `<div class="bindcard" style="text-align:left"><h2 style="margin:0 0 6px">🆘 แจ้งปัญหา</h2>
+  d.innerHTML = `<div class="bindcard" style="text-align:left">${tipOnce('rep', 'เล่าสั้นๆ ว่ากดอะไร แล้วเกิดอะไร แนบรูปหน้าจอยิ่งดี ทีมจะรีบดูให้น้า~')}<h2 style="margin:0 0 6px">🆘 แจ้งปัญหา</h2>
     <div class="muted" style="font-size:15px">เล่าว่ากดอะไร แล้วเกิดอะไรขึ้น · ส่งถึงทีมที่ดูแลระบบ (ไม่ขึ้นในกลุ่ม)</div>
     <textarea id="repTxt" rows="4" maxlength="1000" style="width:100%;margin:8px 0;font-size:17px" placeholder="เช่น กดเข้างานแล้วหมุนค้าง ไม่ขึ้นอะไรเลย"></textarea>
     <label class="small-btn ghost" style="display:inline-block">📷 แนบรูปหน้าจอ (ถ้ามี)<input type="file" id="repPic" accept="image/*" hidden></label>
@@ -1435,7 +1453,8 @@ function liveCam(label) {
     const box = document.createElement('div');
     box.id = 'camLive';
     box.style.cssText = 'position:fixed;inset:0;z-index:30;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;color:#fff;font-size:20px';
-    box.innerHTML = `<div id="camMsg">กำลังเปิดกล้อง…</div>
+    box.innerHTML = `${tipOnce('cam', /ใบรับรอง/.test(label || '') ? 'ถ่ายใบรับรองแพทย์ให้เห็นชื่อและวันที่ชัดๆ แล้วแตะ "📸 ถ่ายเลย"'
+        : 'ให้เห็นหน้าชัดๆ แล้วแตะ "📸 ถ่ายเลย" · ถ่ายสดเท่านั้น เลือกรูปเก่าไม่ได้ · ร้านดูได้คนเดียว', true)}<div id="camMsg">กำลังเปิดกล้อง…</div>
       <video id="camVid" playsinline muted autoplay style="max-width:100%;max-height:62vh;border-radius:16px;transform:scaleX(-1);background:#111"></video>
       <button class="btn green" id="camShot" style="max-width:420px;min-height:72px;font-size:24px" disabled>📸 ถ่ายเลย</button>
       <button class="btn quiet" id="camNo" style="max-width:420px;margin:0">ยกเลิก</button>`;
@@ -1918,7 +1937,7 @@ function bossLeavesHtml(r) {
     const self = x.name === S.me.name, rej = x.status === 'ปฏิเสธ';
     const pill = rej ? '<span class="pill bad">ไม่อนุมัติ</span>' : x.todo ? '<span class="pill warn">รอติ๊ก</span>' : '<span class="pill blue">✔️ ยืนยันแล้ว</span>';
     const adj = !(x.type === 'ขอเข้าสาย' || rej), mid = 'lu' + x.id;
-    return `<div class="card"><div class="row" style="flex-wrap:nowrap;align-items:flex-start"><div style="flex:1;min-width:0"><div style="font-size:20px;font-weight:700">${esc(x.name)} · ${esc(x.type)}</div>
+    return `<div class="card" data-lvc="${esc(x.id)}"><div class="row" style="flex-wrap:nowrap;align-items:flex-start"><div style="flex:1;min-width:0"><div style="font-size:20px;font-weight:700">${esc(x.name)} · ${esc(x.type)}</div>
       <div class="muted">${esc(x.day)} · ${esc(x.mode)}${x.units ? ` · หัก ${x.units} แรง` : ''} · ${esc(x.id)}</div>
       ${r.company && x.reason ? `<div style="font-size:16px;margin-top:4px">เหตุผล: ${esc(x.reason)}</div>` : ''}
       ${x.needsManager ? '<span class="pill warn">⛔ วันห้ามลากิจ · ต้องตัดสิน</span> ' : ''}${r.company && x.type === 'ลาป่วย' ? `<span class="pill ${x.cert === 'ส่งแล้ว' ? 'blue' : 'warn'}">ใบรับรอง: ${esc(x.cert || '–')}${x.cert === 'รอส่ง' && x.certDue ? ' ภายใน ' + esc(x.certDue) : ''}</span>${x.certPic ? ` <button class="small-btn ghost" data-ph="${esc(x.certPic)}">ดูใบรับรอง</button>` : ''}` : ''}${r.company && x.paid === false ? ' <span class="pill bad">ไม่ได้ค่าแรง</span>' : ''}
@@ -2882,11 +2901,22 @@ function renderAdmShop(app) {
 // จำว่าเรียนแล้วตามบัญชี LINE ที่เซิร์ฟเวอร์ (เปลี่ยนมือถือก็ไม่สอนซ้ำ) + จำในเครื่องสำรองไว้
 var PRACTICE = null, REAL = null, TUT_AUTO = false, TUT_FRESH = false, tutWait = null, TUT_GEN = 0;
 var TUT_READ = { ownerSettings: 1, photo: 1, adminShops: 1, adminStaff: 1, adminSystem: 1 };   // ฝึกหน้าตั้งค่า: อ่านค่าจริงมาโชว์อย่างเดียว
-var TUT = { k: '', i: 0, tick: 0, deb: 0, scrolled: false, miss: 0, go: false };
+var TUT = { k: '', i: 0, tick: 0, deb: 0, scrolled: false, miss: 0, go: false, steps: [], news: false };
 var T_IN = 'นี่เป็นการฝึก กดผิดก็ไม่เป็นไร ของจริงไม่ถูกบันทึก';
 var T_END = 'อยากฝึกอีกรอบ แตะปุ่ม 🎓 ท้ายหน้าได้ตลอดน้า';
 var tutMoney = () => !S.noMoney && S.me.money !== false;
 var END = (say, mood) => ({ say, sub: T_END, next: 'เสร็จแล้ว', mood: mood || 'party' });
+var CO = () => !!(S && S.leaveCfg && S.leaveCfg.company);   // ร้านแบบบริษัท (โหมดลาแบบบริษัท)
+// รอบ C-2: ขั้นช่วยเหลือ ใส่ท้ายบทหลักของพนักงานและผู้จัดการ
+var HELP_STEPS = [
+  { sel: '#repBtn', opt: 1, nw: 'g', mood: 'search', say: 'มีปัญหา แตะ "🆘 แจ้งปัญหา" ท้ายจอ', sub: 'เล่าว่ากดอะไร เกิดอะไร แนบรูปหน้าจอได้ ส่งถึงทีมโคตรพร้อมเลย ไม่ขึ้นในกลุ่ม', next: 'เข้าใจแล้ว' },
+  { nw: 'g', mood: 'wink', say: 'ถ้าเห็นแถบ "🔄 มีแอปรุ่นใหม่" ด้านบน แตะ "อัปเดต" ได้เลย', sub: 'แอปโหลดรุ่นใหม่ให้เอง ไม่ต้องลบแอป · ป้ายรุ่นอยู่ท้ายจอ', next: 'เข้าใจแล้ว' }];
+// ผู้จัดการ: ปุ่ม 🆘 อยู่ท้ายหน้า "ลงเวลา" (บอกเป็นคำ เพราะหน้าผู้จัดการไม่มีปุ่มนี้)
+var BOSS_HELP = [
+  { sel: '#repBtn', opt: 1, nw: 'g', mood: 'search', say: 'มีปัญหา แตะ "🆘 แจ้งปัญหา" ท้ายจอ', sub: 'ส่งถึงทีมโคตรพร้อมเลย แนบรูปหน้าจอได้ ไม่ขึ้นในกลุ่ม', next: 'เข้าใจแล้ว' },
+  { nw: 'g', when: () => !document.getElementById('repBtn') && !S.me.noClock, mood: 'search', say: 'มีปัญหา ไปที่แท็บ "ลงเวลา" แล้วแตะ "🆘 แจ้งปัญหา" ท้ายหน้า',
+    sub: 'ส่งถึงทีมโคตรพร้อมเลย แนบรูปหน้าจอได้ ไม่ขึ้นในกลุ่ม', next: 'เข้าใจแล้ว' },
+  HELP_STEPS[1]];
 // สร้างร้าน 4 ขั้น (ใช้ทั้งบทโหมดแอดมิน และตอนเปิดหน้าสร้างร้านตรงๆ)
 var WZ_LESSON = [
   { sel: '#wName', type: 1, mood: 'search', say: 'ขั้น 1: ใส่ชื่อร้าน', sub: 'ลองพิมพ์ดู เช่น ร้านตัวอย่าง' },
@@ -2911,8 +2941,11 @@ var LESSONS = {
       sub: () => S.photo ? 'ของจริงจะเปิดกล้องให้ถ่ายรูปก่อน แล้วหาตำแหน่งให้เอง' : 'ของจริงระบบหาตำแหน่งให้เอง ต้องอยู่ที่ร้านนะ' },
     { sel: '#app .card.hero', mood: 'party', say: 'เข้างานแล้ว! เวลาเข้าขึ้นตรงนี้',
       sub: 'ของจริงจะแจ้งในกลุ่มร้านให้ด้วย ถ้าไม่ได้เปิดจากกลุ่ม แตะส่งแล้วเลือกกลุ่มร้าน', next: 'เข้าใจแล้ว' },
-    { sel: '#bOut, #bEarly', tap: 1, mood: 'sleepy', say: 'ตอนเลิกงาน แตะปุ่มนี้', sub: 'ต้องแตะ 2 ครั้ง กันกดพลาด' },
+    { sel: '#bOut, #bEarly', tap: 1, mood: 'sleepy', say: 'ตอนเลิกงาน แตะปุ่มนี้', sub: () => 'ต้องแตะ 2 ครั้ง กันกดพลาด · ก่อนเวลาเลิก ปุ่มจะเป็นสีส้ม "กลับก่อน"' + (S.photoOut ? ' · ร้านนี้ถ่ายรูปตอนเลิกด้วย' : '') },
     { sel: '#bOut, #bEarly', tap: 1, mood: 'wink', say: 'แตะอีกครั้งเพื่อยืนยัน' },
+    HELP_STEPS[0], HELP_STEPS[1],
+    { sel: '#app [data-more="swap"]', tap: 1, opt: 1, nw: 'g', when: () => !!S.shift, mood: 'happy', say: 'อยากสลับกะกับเพื่อน แตะ "🔁 ขอสลับกะ"' },
+    { sel: '#swD', opt: 1, nw: 'g', when: () => !!S.shift, mood: 'search', say: 'เลือกวัน แล้วเลือกเพื่อน แล้วแตะ "ส่งคำขอ"', sub: 'เพื่อนกดยินยอมในแอป → สลับทันที และแจ้งกลุ่ม · ฝึกนี้ไม่ต้องส่ง', next: 'เข้าใจแล้ว' },
     { sel: '#tabs [data-tab="my"]', tap: 1, mood: 'happy',
       say: () => tutMoney() ? 'อยากรู้ว่าได้เงินเท่าไหร่ แตะ "ของฉัน" ด้านล่าง' : 'อยากดูวันทำงานของตัวเอง แตะ "ของฉัน" ด้านล่าง' },
     { sel: '#app .card', mood: 'party', say: () => tutMoney() ? 'ยอดถึงตอนนี้ ระบบคิดให้เองทุกวัน' : 'สรุปงวดนี้ ระบบคิดให้เองทุกวัน',
@@ -2921,9 +2954,16 @@ var LESSONS = {
   leave: { title: 'ขอลา', keys: ['leave'], ok: () => !S.me.noClock, steps: [
     { say: 'สวัสดีน้า~ น้องพร้อมจะพาส่งใบลา', sub: T_IN, next: 'เริ่มเลย' },
     { sel: '#app .seg', mood: 'search', say: 'เลือกก่อนว่าจะ ลากิจ ลาป่วย พักร้อน หรือขอเข้าสาย', sub: 'ตอนนี้เลือก "ลากิจ" ไว้ให้แล้ว', next: 'เข้าใจแล้ว' },
+    { sel: '#app .card .note', opt: 1, nw: 'g', when: CO, mood: 'search', say: 'ร้านนี้ลาแบบบริษัท: ใบลารออนุมัติ · ลาป่วยมีโควตาต่อเดือน',
+      sub: 'วันที่มี ⛔ = วันห้ามลากิจ ยังขอได้ แต่ผู้จัดการต้องตัดสิน', next: 'เข้าใจแล้ว' },
     { sel: '#app .cal button.fut[data-k]:not([disabled])', tap: 1, mood: 'wink', say: 'แตะวันที่จะลา', sub: 'เลือกได้หลายวัน แตะซ้ำ = ไม่เอาวันนั้น' },
+    { sel: '#lvWhy', type: 1, nw: 'g', when: CO, mood: 'search', say: 'พิมพ์เหตุผลการลา (ต้องใส่)', sub: 'ลองพิมพ์ เช่น ธุระที่บ้าน' },
     { sel: '#lvGo', tap: 1, mood: 'happy', say: 'ดูสรุปแล้ว แตะปุ่มส่งใบลา', sub: 'ระบบนับแรงที่หักให้เอง' },
-    { sel: '#myLv', mood: 'party', say: 'ใบลาขึ้นตรงนี้แล้ว', sub: 'ผู้จัดการจะติ๊กยืนยันในแอป · ลาผิดวัน แตะ ⋯ แล้วยกเลิกได้', next: 'เข้าใจแล้ว' },
+    { sel: '#myLv', mood: 'party', say: 'ใบลาขึ้นตรงนี้แล้ว',
+      sub: () => CO() ? 'สถานะ "รออนุมัติ" · เจ้าของหรือผู้จัดการบริษัทตัดสิน แล้วผลขึ้นในกลุ่มไลน์ · ลาผิดวัน แตะ ⋯ แล้วยกเลิกได้'
+                      : 'ผู้จัดการจะติ๊กยืนยันในแอป · ลาผิดวัน แตะ ⋯ แล้วยกเลิกได้', next: 'เข้าใจแล้ว' },
+    { sel: '#app [data-cert]', opt: 1, nw: 'g', when: CO, mood: 'sweat', say: 'ลาป่วยต้องส่งใบรับรองแพทย์ แตะปุ่มนี้แล้วถ่ายรูปใบรับรอง',
+      sub: 'ส่งภายในวันที่บอก · ไม่ส่ง = วันนั้นไม่ได้ค่าแรง', next: 'เข้าใจแล้ว' },
     END('เย้~ ส่งใบลาเป็นแล้ว!')] },
   my: { title: 'ของฉัน', keys: ['my'], ok: () => !S.me.noClock, steps: [
     { say: 'หน้านี้ดูสรุปของตัวเองน้า', sub: T_IN, next: 'เริ่มเลย' },
@@ -2940,13 +2980,19 @@ var LESSONS = {
     END('เย้~ ดูประวัติแก้ไขเป็นแล้ว!')] },
   'boss.home': { title: 'หน้าภาพรวม', keys: ['boss.home'], ok: () => !!S.me.boss, steps: [
     { say: 'นี่คือหน้าแรกของเจ้าของ/ผู้จัดการน้า~ ดูทั้งร้านได้ในหน้าเดียว', sub: T_IN, next: 'เริ่มเลย' },
-    { sel: '#app .card .row', mood: 'search', say: 'ตัวเลขนี้คือคนกำลังทำงาน ยังไม่มา เลิกแล้ว และขาด ของวันนี้' },
+    { sel: '#app .card .row', mood: 'search', say: 'ตัวเลขนี้คือคนกำลังทำงาน ยังไม่มา เลิกแล้ว และขาด ของวันนี้', next: 'เข้าใจแล้ว' },   // รอบ C-2: เดิมไม่มีปุ่มไปต่อ บทค้าง
     { sel: '#hbSel', opt: 1, mood: 'wink', say: 'มีหลายสาขา เลือกดูทีละสาขาตรงนี้ได้', sub: 'ถ้าร้านมีสาขาเดียว ช่องนี้จะไม่ขึ้น', next: 'เข้าใจแล้ว' },
-    { sel: '#app [data-go="leaves"]', mood: 'happy', say: 'ปุ่มลัดไปหน้าใบลา ถ้ามีใบรออนุมัติ จะมีตัวเลขบอก', next: 'เข้าใจแล้ว' },
-    END('เย้~ รู้จักหน้าภาพรวมแล้ว!')] },
+    { sel: '#app [data-go="leaves"]', mood: 'happy', say: 'ปุ่มลัดไปหน้าใบลา ถ้ามีใบรออนุมัติ จะมีตัวเลขบอก', next: 'เข้าใจแล้ว' }].concat(BOSS_HELP, [
+    END('เย้~ รู้จักหน้าภาพรวมแล้ว!')]) },
   'boss.today': { title: 'หน้าผู้จัดการ', keys: ['boss.today', 'audit'], ok: () => !!S.me.boss, steps: [
     { say: 'สวัสดีน้า~ น้องพร้อมจะพาดูหน้าผู้จัดการ', sub: T_IN, next: 'เริ่มเลย' },
-    { sel: '#app .card .list', mood: 'search', say: 'นี่คือทุกคนวันนี้ ใครมา ใครสาย ใครยังไม่มา', sub: 'รายชื่อในโหมดฝึกเป็นตัวอย่าง', next: 'เข้าใจแล้ว' },
+    { sel: '#app .card .list', mood: 'search', say: 'นี่คือทุกคนวันนี้ ใครมา ใครสาย ใครยังไม่มา', sub: 'รายชื่อในโหมดฝึกเป็นตัวอย่าง · ป้ายสีฟ้า = สาขาประจำของคนนั้น', next: 'เข้าใจแล้ว' },
+    { sel: '#app [data-ph]', opt: 1, nw: 'g', when: () => !!S.photo, mood: 'search', say: '📸 = รูปตอนเข้างาน แตะดูได้ว่าใช่ตัวจริงไหม',
+      sub: '👋📸 = รูปตอนเลิกงาน · ปุ่ม "ดูรูปวันนี้ทั้งหมด" ดูทีเดียวทุกคน', next: 'เข้าใจแล้ว' },
+    { sel: '#app [data-more="holi"]', opt: 1, nw: 'g', mood: 'sweat', say: 'ร้านหยุดกะทันหัน (ไฟดับ น้ำท่วม) แตะปุ่มนี้ด้านล่าง',
+      sub: 'วันนั้นพนักงานกดเข้างานไม่ได้ และไม่นับขาด', next: 'เข้าใจแล้ว' },
+    { sel: '#app [data-more="bt"]', opt: 1, nw: 'g', mood: 'happy', say: 'ปุ่ม ⋯ ตรงนี้ = ดูวันอื่น · บันทึกปิดร้านแทน · ลบรูปงวดที่ปิดแล้ว',
+      sub: 'ร้านตั้งลบรูปอัตโนมัติได้ในหน้าตั้งค่า', next: 'เข้าใจแล้ว' },
     { sel: '#app [data-open]', tap: 1, mood: 'wink', say: 'มีคนลืมกดหรือกดผิด แตะ "จัดการ" ที่ชื่อคนนั้น' },
     { sel: '#mReason', type: 1, mood: 'search', say: 'พิมพ์เหตุผลสั้นๆ', sub: 'ลองพิมพ์ ลืมกด' },
     { sel: '#app [data-row="editIn"]', hit: '[data-m="editIn"]', tap: 1, mood: 'wink', say: 'แก้เวลาเข้าในช่องนี้ แล้วแตะ "บันทึก"', sub: 'ฝึกนี้แตะบันทึกได้เลย' },
@@ -2955,20 +3001,33 @@ var LESSONS = {
     END('เย้~ แก้เวลาพนักงานเป็นแล้ว!')] },
   'boss.leaves': { title: 'ติ๊กใบลา', keys: ['boss.leaves'], ok: () => !!S.me.boss, steps: [
     { say: 'หน้านี้ดูใบลาของทุกคนน้า', sub: T_IN, next: 'เริ่มเลย' },
-    { sel: '#app .card .note', mood: 'search', say: 'ระบบนับแรงให้แล้ว ผู้จัดการแค่ดูว่าถูกไหม', sub: 'ติ๊กให้ครบก่อนปิดงวด', next: 'เข้าใจแล้ว' },
-    { sel: '#app [data-ok]', tap: 1, mood: 'wink', say: 'ใบนี้ถูกต้อง แตะ "✔️ ถูกต้อง"' },
-    { sel: '#app [data-no]', opt: 1, mood: 'sweat', say: 'ถ้าไม่ถูก แตะ "ไม่อนุมัติ"', sub: 'ต้องแตะ 2 ครั้ง กันกดพลาด', next: 'เข้าใจแล้ว' },
+    { sel: '#blkD', opt: 1, nw: 'g', when: () => CO() && !!S.me.canDecide, mood: 'search', say: 'ตั้งวันห้ามลากิจ: เลือกวันที่ แล้วแตะ "ห้ามวันนี้"',
+      sub: 'วันที่ห้าม พนักงานยังขอได้ แต่ต้องรอคุณตัดสิน · ยกเลิกแตะ "เปิดให้ลา"', next: 'เข้าใจแล้ว' },
+    { sel: '#app [data-lvc]', opt: 1, nw: 'g', when: CO, mood: 'search', say: 'แต่ละใบมีเหตุผลการลา · ลาป่วยบอกสถานะใบรับรองแพทย์',
+      sub: 'ป้าย ⛔ = ขอลาในวันห้าม ต้องตัดสินเอง · ใบรับรองเกินกำหนด = วันนั้นไม่ได้เงิน', next: 'เข้าใจแล้ว' },
+    { sel: '#app .card .note', when: () => !CO(), mood: 'search', say: 'ระบบนับแรงให้แล้ว ผู้จัดการแค่ดูว่าถูกไหม', sub: 'ติ๊กให้ครบก่อนปิดงวด', next: 'เข้าใจแล้ว' },
+    { nw: 'g', when: () => CO() && !S.me.canDecide, mood: 'sweat', say: 'ผู้จัดการสาขาดูใบลาได้ แต่อนุมัติไม่ได้น้า',
+      sub: 'เจ้าของหรือผู้จัดการบริษัทเป็นคนตัดสิน ผลขึ้นในกลุ่มไลน์', next: 'เข้าใจแล้ว' },
+    { sel: '#app [data-ok]', tap: 1, when: () => !CO() || !!S.me.canDecide, mood: 'wink', say: () => CO() ? 'ใบนี้โอเค แตะ "✔️ อนุมัติ"' : 'ใบนี้ถูกต้อง แตะ "✔️ ถูกต้อง"',
+      sub: () => CO() ? 'ผลขึ้นในกลุ่มไลน์ทันที ทั้งอนุมัติและไม่อนุมัติ' : '' },
+    { sel: '#app [data-no]', opt: 1, when: () => !CO() || !!S.me.canDecide, mood: 'sweat', say: () => CO() ? 'ไม่ให้ลา แตะ "ไม่อนุมัติ"' : 'ถ้าไม่ถูก แตะ "ไม่อนุมัติ"', sub: 'ต้องแตะ 2 ครั้ง กันกดพลาด', next: 'เข้าใจแล้ว' },
     END('เย้~ ติ๊กใบลาเป็นแล้ว!')] },
   'boss.set': { title: 'ตั้งค่าร้าน', keys: ['boss.set'], ok: () => !!(S.me.boss && S.me.owner), steps: [
     { say: 'หน้านี้ตั้งค่าร้าน เฉพาะเจ้าของเห็นน้า', sub: 'นี่เป็นการฝึก แตะบันทึกในโหมดฝึก ค่าจริงไม่เปลี่ยน', next: 'เริ่มเลย' },
     { sel: '#app .card', mood: 'happy', say: 'ลิงก์และรหัสร้าน ส่งลิงก์นี้ในกลุ่มไลน์ร้าน', sub: 'พนักงานแตะลิงก์แล้วเลือกชื่อตัวเอง · แตะ "ก๊อป" เพื่อคัดลอก', next: 'เข้าใจแล้ว' },
     { sel: '#w0', type: 1, mood: 'search', say: 'ค่าแรงต่อวันของแต่ละคน แก้ตัวเลขในช่องนี้', sub: 'ลองพิมพ์ตัวเลขดู' },
     { sel: '#app [data-wage="0"]', tap: 1, mood: 'wink', say: 'แล้วแตะ "บันทึก" ที่แถวเดียวกัน' },
-    { sel: '#app [data-role]', opt: 1, mood: 'search', say: '"ตั้งเป็นผู้จัดการ" = ให้คนนั้นแก้เวลาและติ๊กใบลาได้', sub: 'แตะอีกครั้งเพื่อถอดได้', next: 'เข้าใจแล้ว' },
+    { sel: '#app [id^="sal"]', opt: 1, nw: 'g', mood: 'search', say: 'คนรับเงินเดือน ใส่ยอดต่อเดือนช่องนี้', sub: '0 = รับรายวันตามช่องด้านบน', next: 'เข้าใจแล้ว' },
+    { sel: '#app [data-ft]', opt: 1, nw: 'g', mood: 'happy', say: '"เวลาอิสระ" = เข้างานเวลาไหนก็ได้ ไม่นับสาย ไม่คิด OT', sub: 'เหมาะกับพนักงานออฟฟิศ · แตะเพื่อเปิด/ปิด', next: 'เข้าใจแล้ว' },
+    { sel: '#app [data-role]', opt: 1, when: () => !CO(), mood: 'search', say: '"ตั้งเป็นผู้จัดการ" = ให้คนนั้นแก้เวลาและติ๊กใบลาได้', sub: 'แตะอีกครั้งเพื่อถอดได้', next: 'เข้าใจแล้ว' },
+    { sel: '#app [data-rl]', opt: 1, nw: 'g', when: CO, mood: 'search', say: 'เลือกตำแหน่ง: ผู้จัดการบริษัท = อนุมัติลา · ผู้จัดการสาขา = ดูแลสาขาตัวเอง · ฝ่ายบัญชี = เห็นเงิน',
+      sub: 'ผู้จัดการสาขาอนุมัติลาไม่ได้', next: 'เข้าใจแล้ว' },
+    { sel: '#app [data-ebr]', opt: 1, nw: 'g', mood: 'happy', say: 'สาขาประจำของแต่ละคน ใช้คิดสายและแยกรายงาน', next: 'เข้าใจแล้ว' },
     { sel: '#brAdd', opt: 1, mood: 'happy', say: 'มีหลายสาขา แตะ "เพิ่มสาขา" แล้วตั้งตำแหน่งของสาขานั้น', next: 'เข้าใจแล้ว' },
     { sel: '#app [data-more="set"]', tap: 1, mood: 'wink', say: 'รอบจ่าย กะ และตั้งค่าอื่นๆ อยู่ในปุ่มนี้ แตะเลย' },
     { sel: '#newCode', opt: 1, mood: 'search', say: 'รหัสร้าน ใช้ตอนพนักงานใหม่ลงทะเบียน เปลี่ยนได้ที่นี่', sub: 'เปลี่ยนแล้วบอกรหัสใหม่ให้คนที่ยังไม่ลงทะเบียน', next: 'เข้าใจแล้ว' },
-    { sel: '#app [data-yn], #app [data-set]', opt: 1, mood: 'happy', say: 'สวิตช์อื่นๆ อยู่ตรงนี้ แต่ละข้อมีคำอธิบายใต้ชื่อ', sub: 'ไม่แน่ใจข้อไหน ถามโคตรพร้อมก่อนเปลี่ยนน้า', next: 'เข้าใจแล้ว' },
+    { sel: '#app [data-yn], #app [data-set]', opt: 1, mood: 'happy', say: 'สวิตช์เปิด/ปิดฟีเจอร์ แบ่งเป็นหมวด แต่ละข้อมีคำอธิบายใต้ชื่อ',
+      sub: 'ปุ่ม "เปิด · ใช่" / "ปิด · ไม่" · ไม่แน่ใจข้อไหน ถามโคตรพร้อมก่อนเปลี่ยนน้า', next: 'เข้าใจแล้ว' },
     END('เย้~ รู้จักหน้าตั้งค่าแล้ว!')] },
   'boss.pay': { title: 'จ่ายเงิน', keys: ['boss.pay'], ok: () => !!S.me.boss && S.me.money !== false, steps: [
     { say: 'หน้านี้ดูยอดเงินของทุกคน แล้วปิดงวด', sub: 'นี่เป็นการฝึก ตัวเลขเป็นตัวอย่าง ปิดงวดในโหมดฝึกไม่เกิดจริง', next: 'เริ่มเลย' },
@@ -2980,6 +3039,8 @@ var LESSONS = {
     END('เย้~ ปิดงวดเป็นแล้ว!')] },
   reg: { title: 'ลงทะเบียน', keys: ['reg'], unreg: 1, ok: () => !!S && !S.registered, steps: [
     { say: 'สวัสดีน้า~ ครั้งแรกต้องบอกแอปก่อนว่าคุณคือใคร', sub: 'นี่เป็นการฝึก รายชื่อเป็นตัวอย่าง ยังไม่ผูกจริง', next: 'เริ่มเลย' },
+    { sel: '#rgNew', opt: 1, nw: 'g', mood: 'search', say: 'ไม่เจอชื่อตัวเองในรายชื่อ แตะ "ลงทะเบียนใหม่" ตรงนี้',
+      sub: 'ใส่ชื่อเล่นคำเดียวกับรหัส 4 ตัว · ตอนนี้ฝึกแตะชื่อตัวอย่างก่อน', next: 'เข้าใจแล้ว' },
     { sel: '#app .pick [data-n]', tap: 1, mood: 'wink', say: 'แตะชื่อของตัวเอง', sub: 'ของจริงจะเห็นชื่อพนักงานในร้าน · ไม่เจอชื่อ แตะ "ลงทะเบียนใหม่" ด้านล่าง' },
     { sel: '#rgCode', type: 1, mood: 'search', say: 'ใส่รหัส 4 ตัวของร้าน', sub: 'ขอรหัสจากเจ้าของหรือผู้จัดการ · ในโหมดฝึกพิมพ์เลขอะไรก็ได้' },
     { sel: '#rgGo', tap: 1, mood: 'happy', say: 'แตะปุ่มด้านล่างเพื่อยืนยัน' },
@@ -2994,6 +3055,8 @@ var LESSONS = {
     { say: 'นี่คือโหมดแอดมิน ดูร้านทั้งหมดและสร้างร้านใหม่', sub: 'นี่เป็นการฝึก สร้างร้านในโหมดฝึกจะไม่เกิดร้านจริง', next: 'เริ่มเลย' },
     { sel: '#app .stat3', opt: 1, mood: 'search', say: 'ตัวเลขสรุป: จำนวนร้าน พนักงาน และร้านที่ยังไม่ผูกกลุ่มไลน์', next: 'เข้าใจแล้ว' },
     { sel: '#app [data-shop]', opt: 1, mood: 'happy', say: 'ร้านทั้งหมดอยู่ตรงนี้ ใต้ชื่อคือรหัสร้าน', sub: 'แตะร้านเพื่อเพิ่มพนักงาน ตั้งตำแหน่งร้าน หรือดูลิงก์', next: 'เข้าใจแล้ว' },
+    { sel: '#aaName', opt: 1, nw: 'g', mood: 'search', say: 'ตั้งแอดมินเพิ่ม: ใส่ชื่อ และ LINE userId (ขึ้นต้นด้วย U)',
+      sub: 'ให้คนนั้นพิมพ์ "ไอดี" หาบอทเพื่อดู userId · แอดมินเห็นเฉพาะร้านที่ตัวเองสร้าง', next: 'เข้าใจแล้ว' },
     { sel: '#aNew', tap: 1, mood: 'wink', say: 'มาลองสร้างร้านใหม่กัน แตะ "+ สร้างร้านใหม่"' }].concat(WZ_LESSON) },
   'adm.wz': { title: 'สร้างร้าน', keys: ['adm.wz'], bare: 1, ok: () => tab === 'admin' && IS_ADMIN && adm.view === 'wizard',
     prep: () => { wz = WZ_NEW(); adm = { view: 'wizard' }; }, steps: [
@@ -3004,6 +3067,9 @@ var LESSONS = {
     { sel: '#nName', type: 1, mood: 'search', say: 'เพิ่มพนักงาน: ใส่ชื่อเล่นคำเดียว', sub: 'ลองพิมพ์ดู' },
     { sel: '#nWage', type: 1, mood: 'search', say: 'ใส่เงินต่อวัน' },
     { sel: '#nAdd', tap: 1, mood: 'wink', say: 'แตะ "เพิ่มพนักงาน"', sub: 'ในโหมดฝึกชื่อจะไม่ถูกเพิ่มจริง' },
+    { sel: '#app [data-eo]', opt: 1, tap: 1, nw: 'g', mood: 'wink', say: 'แก้ข้อมูลพนักงาน แตะ "แก้" ที่ชื่อคนนั้น' },
+    { sel: '#app [data-more="ae"]', opt: 1, nw: 'g', mood: 'search', say: 'ปุ่มเพิ่มเติม: "ย้ายเครื่อง" เมื่อพนักงานเปลี่ยนมือถือ · "ให้ออก" เก็บประวัติไว้',
+      sub: 'ให้ออกแล้วพากลับมาทำงานได้', next: 'เข้าใจแล้ว' },
     { sel: '#app [data-more="as"]', opt: 1, mood: 'happy', say: 'รอบจ่าย กะ ตำแหน่งร้าน และปิดร้าน อยู่ในปุ่มนี้', next: 'เข้าใจแล้ว' },
     END('เย้~ จัดการร้านเป็นแล้ว!')] },
   'boss.shift': { title: 'จัดตารางกะ', keys: ['boss.shift'], ok: () => !!(S.me.boss && S.shift), steps: [
@@ -3019,6 +3085,13 @@ var TUT_LK = 'kp.tut' + KS;
 function tutLocal() { try { return (localStorage.getItem(TUT_LK) || '').split(',').filter(Boolean); } catch (e) { return []; } }
 var tutSrv = () => S ? S.tut : (NO_SHOP ? NO_SHOP.tut : undefined);
 function tutLearned(k) { return tutLocal().indexOf(k) >= 0 || String(tutSrv() || '').split(',').indexOf(k) >= 0; }
+// รอบ C-2: ขั้นที่มี when = สอนเฉพาะร้านที่เปิดฟีเจอร์นั้น · ขั้นที่มี nw:'g' = ของใหม่รุ่น 19g (คนที่เรียนหน้านี้แล้ว เห็นแค่ขั้นใหม่ 1 ครั้ง · จำเป็นคีย์ หน้า.g)
+var tutOn = st => { try { return !st.when || !!st.when(); } catch (e) { return false; } };
+function tutNews(k) {
+  const L = LESSONS[k]; if (!L || !L.ok()) return [];
+  return L.steps.filter(st => st.nw && tutOn(st) && !tutLearned(k + '.' + st.nw));
+}
+var tutNewKeys = k => Array.from(new Set((LESSONS[k] ? LESSONS[k].steps : []).filter(st => st.nw).map(st => k + '.' + st.nw)));
 function tutMark(keys) {
   const have = tutLocal();
   keys.forEach(k => { if (have.indexOf(k) < 0) have.push(k); });
@@ -3107,11 +3180,11 @@ function tutHook() {
     app.appendChild(d);
     d.firstChild.onclick = () => startTut(k, false);
   }
-  if (!TUT_FRESH || tutLearned(k) || tutWait) return;
+  if (!TUT_FRESH || tutWait || (tutLearned(k) && !tutNews(k).length)) return;
   tutWait = setTimeout(() => {
     tutWait = null;
-    if (PRACTICE || tutPage() !== k || tutLearned(k) || anyBusy() || pendingShare || joinMode || (S && S.maint && S.me && !S.me.boss && (tab === 'time' || tab === 'leave')) || document.getElementById('bindSheet')) return;
-    startTut(k, true);
+    if (PRACTICE || tutPage() !== k || (tutLearned(k) && !tutNews(k).length) || anyBusy() || pendingShare || joinMode || (S && S.maint && S.me && !S.me.boss && (tab === 'time' || tab === 'leave')) || document.getElementById('bindSheet')) return;
+    startTut(k, true, tutLearned(k));
   }, 700);
 }
 
@@ -3126,7 +3199,14 @@ function practiceData(L) {
   s.today = { status: '', in: '', out: '', early: '', rounds: 0, late: 0, fine: 0 };
   s.day = Object.assign({}, s.day, { closedDay: false, holiday: '', works: true });
   s.staying = P_STAFF.slice(0, 2); s.stayingOther = []; s.closed = null;
-  s.swaps = []; s.myLeaves = []; s.claims = [];
+  s.swaps = []; s.myLeaves = []; s.claims = []; s.swapPeople = P_STAFF.slice(0, 2);
+  const co = !!(s.leaveCfg && s.leaveCfg.company), d0 = new Date(t - 86400000);
+  const yKey = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, '0')}-${String(d0.getDate()).padStart(2, '0')}`;
+  // รอบ C-2: ร้านแบบบริษัท → ใบลาป่วยตัวอย่างที่ยังไม่ส่งใบรับรองแพทย์ (ให้บทสอนชี้ปุ่ม 📷 ได้)
+  if (co) s.myLeaves = [{ id: 'PS1', type: 'ลาป่วย', date: yKey, units: 0, status: 'อนุมัติ', checked: false, reason: 'ไม่สบาย (ตัวอย่าง)', cert: 'รอส่ง', certDue: 'อีก 6 วัน' }];
+  const brs = (s.brNames || []).length ? ['สาขาหลัก'].concat(s.brNames) : [];
+  const br = i => brs.length ? brs[i % brs.length] + ' (ตัวอย่าง)' : '';
+  const ph = s.photo ? 'P' : '';
   s.cal = (s.cal || []).map(c => Object.assign({}, c, { my: [], came: false, absent: false }));
   const ago = m => hhmm(t - m * 60000), when = m => new Date(t - m * 86400000).toISOString().slice(0, 10) + ' 10:2' + m;
   const day = s.day.key || '';
@@ -3143,12 +3223,15 @@ function practiceData(L) {
       : `📊 ${s.me.name} · งวดนี้ (ตัวอย่าง)\nมาทำงาน 10 วัน\nOT 3 รอบ\nสาย 1 ครั้ง\n※ ตัวเลขในโหมดฝึกเป็นตัวอย่าง`,
     audit: [{ day: 'เมื่อวาน', at: when(1), editor: 'ผู้จัดการ (ตัวอย่าง)', owner: P_STAFF[1], what: 'เวลาเข้า', from: '09:20', to: '09:00', reason: 'ลืมกด มาตรงเวลา', self: false }],
     today: { ok: true, key: day, label: 'วันนี้ (ตัวอย่าง)', closed: null, locked: false, weekly: false, holiday: '', claims: [], foodOn: false, totalOt: 0,
-      rows: [{ name: P_STAFF[0], status: ST_WORK, in: ago(50), out: '', late: 12, fine: money ? 60 : 0, ot: true, money: 0, rounds: 0 },
-             { name: P_STAFF[1], status: ST_WORK, in: ago(70), out: '', late: 0, fine: 0, ot: true, money: 0, rounds: 0 },
-             { name: P_STAFF[2], status: 'ยังไม่มา', in: '', out: '', late: 0, fine: 0, ot: true, money: 0, rounds: 0 }] },
-    leaves: { ok: true, todo: 2, items: [
-      { id: 'PL1', name: P_STAFF[0], type: 'ลากิจ', day: 'ศ. หน้า', mode: 'ลาล่วงหน้า', units: 1, todo: true, status: 'อนุมัติ', back: false, by: '' },
-      { id: 'PL2', name: P_STAFF[1], type: 'ลาป่วย', day: 'เมื่อวาน', mode: 'ลาย้อนหลัง', units: 0, todo: true, status: 'อนุมัติ', back: true, by: '' }] },
+      rows: [{ name: P_STAFF[0], status: ST_WORK, in: ago(50), out: '', late: 12, fine: money ? 60 : 0, ot: true, money: 0, rounds: 0, branch: br(0), photo: ph },
+             { name: P_STAFF[1], status: ST_WORK, in: ago(70), out: '', late: 0, fine: 0, ot: true, money: 0, rounds: 0, branch: br(1), photo: ph },
+             { name: P_STAFF[2], status: 'ยังไม่มา', in: '', out: '', late: 0, fine: 0, ot: true, money: 0, rounds: 0, branch: br(1) }] },
+    leaves: Object.assign({ ok: true, todo: 2, items: [
+      { id: 'PL1', name: P_STAFF[0], type: 'ลากิจ', day: 'ศ. หน้า', mode: 'ลาล่วงหน้า', units: 1, todo: true, status: co ? 'รออนุมัติ' : 'อนุมัติ', back: false, by: '',
+        reason: co ? 'ธุระที่บ้าน (ตัวอย่าง)' : '', needsManager: co },
+      { id: 'PL2', name: P_STAFF[1], type: 'ลาป่วย', day: 'เมื่อวาน', mode: 'ลาย้อนหลัง', units: 0, todo: true, status: co ? 'รออนุมัติ' : 'อนุมัติ', back: true, by: '',
+        reason: co ? 'ไม่สบาย (ตัวอย่าง)' : '', cert: co ? 'รอส่ง' : '', certDue: co ? 'อีก 6 วัน' : '' }] },
+      co ? { company: true, canDecide: !!(s.me && s.me.canDecide) } : {}),
     shift: { ok: true, week: days[0].k, label: 'สัปดาห์นี้ (ตัวอย่าง)', days, shifts, anySaved: true, prev: days[0].k, next: days[0].k,
       rows: P_STAFF.map((n, i) => ({ name: n, def: sn[i % (sn.length || 1)] || '', saved: true, cells: days.map((d, j) => sn.length ? sn[(i + j) % sn.length] : '') })) },
     n: 0
@@ -3186,9 +3269,11 @@ function practiceApi(action, b) {
     (b.dates || []).forEach(k => {
       const c = (s.cal || []).find(x => x.k === k) || {};
       const units = b.type === 'พักร้อน' || b.type === 'ขอเข้าสาย' ? 0 : b.type === 'ลาป่วย' ? (c.sick || 0) : (c.kij || 0);
-      const l = { id: 'P' + (++P.n), type: b.type, date: k, units, status: 'อนุมัติ', checked: false };
+      const co = !!(s.leaveCfg && s.leaveCfg.company) && b.type !== 'ขอเข้าสาย', stt = co ? 'รออนุมัติ' : 'อนุมัติ';
+      const l = { id: 'P' + (++P.n), type: b.type, date: k, units, status: stt, checked: false, reason: b.reason || '' };
+      if (co && b.type === 'ลาป่วย') Object.assign(l, { cert: 'รอส่ง', certDue: 'อีก 7 วัน' });
       s.myLeaves.push(l);
-      if (c.k) c.my = (c.my || []).concat([{ type: b.type, status: 'อนุมัติ' }]);
+      if (c.k) c.my = (c.my || []).concat([{ type: b.type, status: stt }]);
     });
     return res({ ok: true, text: `📝 (ฝึก) ส่ง${b.type} ${(b.dates || []).length} วันแล้ว`, state: st() });
   }
@@ -3226,20 +3311,23 @@ function practiceApi(action, b) {
 }
 
 // ---------- เริ่ม / จบ ----------
-function startTut(k, auto) {
+function startTut(k, auto, news) {
   const L0 = LESSONS[k];
   if (PRACTICE || !L0 || (!S && !L0.bare)) return;
   clearTimeout(tutWait); tutWait = null;
   TUT_GEN++;
   REAL = { S, tab, bossTab, bossCache, myText, auditData, auditPeriod, leaveSel: leaveSel.slice(), leaveType, bossOpen, mgReason, bossDate, shiftSel, pendingShare, scroll: window.scrollY,
-    adm: JSON.parse(JSON.stringify(adm)), admData, admOpen, wz: JSON.parse(JSON.stringify(wz)), regMode, regPick, regCode, regRe, NO_SHOP };
+    adm: JSON.parse(JSON.stringify(adm)), admData, admOpen, wz: JSON.parse(JSON.stringify(wz)), regMode, regPick, regCode, regRe, NO_SHOP, lvWhy };
   PRACTICE = practiceData(L0);
   TUT_AUTO = !!auto;
   if (!L0.bare) S = JSON.parse(JSON.stringify(PRACTICE.S));
   if (L0.prep) L0.prep();
   bossCache = {}; myText = ''; auditData = null; auditPeriod = 0; leaveSel = []; leaveType = 'ลากิจ';
-  bossOpen = ''; mgReason = ''; bossDate = ''; shiftSel = ''; pendingShare = ''; armed = ''; moreOpen = '';
-  TUT.k = k;
+  bossOpen = ''; mgReason = ''; bossDate = ''; shiftSel = ''; pendingShare = ''; armed = ''; moreOpen = ''; lvWhy = '';
+  TUT.k = k; TUT.news = !!news;
+  // ขั้นที่ใช้ได้กับร้านนี้ (คิดหลังสลับเป็นข้อมูลฝึก) · โหมดของใหม่ = ทักทาย + ขั้นใหม่ + จบ
+  const all = L0.steps.filter(tutOn), nws = news ? all.filter(st => st.nw && !tutLearned(k + '.' + st.nw)) : [];
+  TUT.steps = news && nws.length ? [{ say: 'หน้านี้มีของใหม่น้า~ ขอเวลาแป๊บเดียว', sub: T_IN, next: 'ดูเลย', mood: 'party' }].concat(nws, [END('เย้~ รู้จักของใหม่แล้ว!')]) : all;
   document.getElementById('tut').hidden = false;
   document.getElementById('tskip').textContent = auto ? 'ข้ามบทสอน' : 'ออกจากฝึก';
   render(); window.scrollTo(0, 0);
@@ -3255,22 +3343,22 @@ function endTut(done) {
   const R = REAL; REAL = null;
   S = R.S; tab = R.tab; bossTab = R.bossTab; bossCache = R.bossCache; myText = R.myText; auditData = R.auditData; auditPeriod = R.auditPeriod;
   leaveSel = R.leaveSel; leaveType = R.leaveType; bossOpen = R.bossOpen; mgReason = R.mgReason; bossDate = R.bossDate; shiftSel = R.shiftSel;
-  pendingShare = R.pendingShare; armed = ''; moreOpen = '';
+  pendingShare = R.pendingShare; armed = ''; moreOpen = ''; lvWhy = R.lvWhy || '';
   adm = R.adm; admData = R.admData; admOpen = R.admOpen; wz = R.wz; regMode = R.regMode; regPick = R.regPick; regCode = R.regCode; regRe = R.regRe; NO_SHOP = R.NO_SHOP;
   document.getElementById('tut').hidden = true;
-  tutMark(done ? L.keys : [TUT.k]);   // ข้าม = หน้านี้ไม่สอนเองอีก (กด 🎓 ฝึกได้เสมอ)
+  tutMark((done ? L.keys : [TUT.k]).concat(tutNewKeys(TUT.k)));   // ข้าม = หน้านี้ไม่สอนเองอีก (กด 🎓 ฝึกได้เสมอ) · ของใหม่ก็นับว่าเห็นแล้ว
   if (!S && tab !== 'admin') renderNoShop(); else render();
   window.scrollTo(0, R.scroll || 0);
   if (tab === 'admin') loadAdmin();
   if (tab === 'my') loadMy(); else if (tab === 'audit') loadAudit(); else if (tab === 'boss') loadBoss();
   refresh();
-  if (done) toast((TUT_AUTO ? 'เรียนหน้านี้ครบแล้วน้า~ ใช้งานได้เลย' : 'ฝึกเสร็จแล้วน้า~') + '\nของจริงไม่มีอะไรเปลี่ยน', 'ok', 4000);
+  if (done) toast((TUT_AUTO ? (TUT.news ? 'รู้จักของใหม่แล้วน้า~' : 'เรียนหน้านี้ครบแล้วน้า~ ใช้งานได้เลย') : 'ฝึกเสร็จแล้วน้า~') + '\nของจริงไม่มีอะไรเปลี่ยน', 'ok', 4000);
   TUT_AUTO = false;
 }
-var tutCur = () => (PRACTICE ? LESSONS[TUT.k].steps[TUT.i] : null);
+var tutCur = () => (PRACTICE ? TUT.steps[TUT.i] : null);
 var tutEl = (st, sel) => { const q = sel || (st && st.sel); if (!q) return null; const e = document.querySelector(q); return e && e.getClientRects().length ? e : null; };
 function tutStep(i) {
-  const steps = LESSONS[TUT.k].steps, st = steps[i];
+  const steps = TUT.steps, st = steps[i];
   if (!st) { endTut(true); return; }
   TUT.i = i; TUT.scrolled = false; TUT.miss = 0; TUT.go = false; clearTimeout(TUT.deb);
   const val = v => typeof v === 'function' ? v() : v;
