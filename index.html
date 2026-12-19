@@ -400,7 +400,7 @@ const MON = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','ม�
 const MON_FULL = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 
 let S = null;            // สถานะล่าสุดจากเซิร์ฟเวอร์
-const APP_V = '2026-12-19j';
+const APP_V = '2026-12-19k';
 const KS = ':' + String(API_URL).slice(-24);   // ต่อท้ายคีย์ localStorage ทุกตัว กันชนกับระบบอื่นที่ใช้โดเมน github.io เดียวกัน
 const LK = 'kp.liff:' + String(API_URL).slice(-24);   // คีย์จำ LIFF ID แยกตามระบบ   // รุ่นหน้าแอป — ขึ้นท้ายจอ ไว้เช็คว่าอัปไฟล์ใหม่ขึ้น GitHub แล้วจริง (แก้ทุกครั้งที่ปล่อยรุ่นใหม่)
 /** ป้ายท้ายจอ: รุ่นหน้าแอป + เปิดจากที่ไหน (กลุ่ม = กดเข้างานแล้วแจ้งกลุ่มเองได้) */
@@ -2175,12 +2175,12 @@ function bossSetHtml(r) {
   if (setSub === 'link') return back('ลิงก์ · รหัสร้าน') + lk + codeC;
   if (setSub === 'pay') return back('รอบจ่าย · กะ') + paySetHtml('os', r);
   if (setSub === 'ded' && r.deduct) return back('หักแรง') + dedC;
-  if (setSub === 'nums') return back('ตัวเลข · เวลา') + `<div class="card">${setGroups(r.items, false)}</div>`;
+  if (setSub === 'nums') return back('ตัวเลข · เวลา') + `<div class="card">${setGroups(r.items || [], false)}</div>`;
   return `<div class="list srows">
       ${row('emps', '👥', 'พนักงาน · ค่าแรง · ตำแหน่ง')}${row('branch', '🏬', 'สาขา', (r.branches || []).length || '')}
       ${row('gps', '📍', 'ตำแหน่งร้าน', r.hasGps ? '' : 'ยังไม่ตั้ง')}${row('link', '🔗', 'ลิงก์ · รหัสร้าน')}
       ${row('pay', '💵', 'รอบจ่าย · กะ')}${r.deduct ? row('ded', '📅', 'หักแรง') : ''}${nNum ? row('nums', '🔢', 'ตัวเลข · เวลา') : ''}</div>
-    ${setGroups(r.items, true)}`;
+    ${setGroups(r.items || [], true)}`;
 }
 
 /** รอบ B-1: ตั้งค่าอื่นๆ แบ่งหมวด · สวิตช์ใช่/ไม่ ขึ้นก่อนช่องตัวเลข · ช่องว่าง = ค่าเริ่มต้นจากเซิร์ฟเวอร์ (def) */
@@ -2957,46 +2957,76 @@ function renderAdmShop(app) {
           `<div class="row mrow"><span class="mlabel">${e.left ? 'กลับมาทำงาน' : 'ให้ออก (เก็บประวัติไว้)'}</span><button class="small-btn ${e.left ? '' : 'red'}" data-el="${i}">${armed === 'el' + i ? 'แตะอีกครั้ง' : e.left ? 'กลับมา' : 'ให้ออก'}</button></div>`)}
       </div>` : ''}</div>`;
   }).join('');
-  app.innerHTML = `
-    <div class="card"><div class="row" style="align-items:flex-start;flex-wrap:nowrap"><div style="flex:1;min-width:0"><h2 style="margin:0">${esc(sh.name)}</h2>
+  const gpsWarn = '';   // รอบ 19k: เตือนอยู่ที่ป้าย "ยังไม่ตั้ง" บนแถวตำแหน่งร้านแล้ว
+  const billWarn = `${BILLING_ON && bill.state && bill.state !== 'ok' ? `<div class="card"><div class="note ${bill.state === 'due' ? 'warn' : 'bad'}" style="margin:0">${bill.state === 'locked' ? 'พักระบบอยู่ (ค้างชำระ)' : bill.state === 'overdue' ? 'เลยกำหนดชำระแล้ว · พักระบบวันที่ ' + dmy(bill.lockOn) : 'ใกล้ครบกำหนด · เหลือ ' + bill.daysLeft + ' วัน'}</div>
+      ${r.creator ? '<button class="btn" id="sRenew2" style="margin:12px 0 0">รับเงินแล้ว ต่อ 1 เดือน</button>' : ''}</div>` : ''}`;
+  if (!r.items) r.items = [];
+  const sub = adm.sub || '';
+  const info = `    <div class="card"><div class="row" style="align-items:flex-start;flex-wrap:nowrap"><div style="flex:1;min-width:0"><h2 style="margin:0">${esc(sh.name)}</h2>
       <div class="muted">รหัสร้าน <b>${esc(sh.id)}</b> · รหัส 4 ตัว <b>${esc(r.code)}</b></div>
       <div style="margin-top:6px">${closed ? '<span class="pill bad">ปิดอยู่</span>' : '<span class="pill ok">ใช้งาน</span>'} ${sh.group ? '<span class="pill ok">ผูกกลุ่มแล้ว</span>' : '<span class="pill warn">ยังไม่ผูกกลุ่ม</span>'}</div></div>
       <div class="qr" id="qrBox" style="width:112px;height:112px"></div></div>
       ${r.link ? `<div class="row" style="margin-top:10px"><input value="${esc(r.link)}" readonly style="flex:1" id="sLink"><button class="small-btn" id="sCopy">ก๊อป</button></div>` : ''}
-      ${sh.group ? '' : `<div class="note warn">ยังไม่ผูกกลุ่ม: เชิญบอทเข้ากลุ่มร้าน แล้วพิมพ์ <b>ผูกร้าน ${esc(sh.id)} ${esc(r.code)}</b></div>`}</div>
-    ${r.gps ? '' : `<div class="card"><h2>ตำแหน่งร้าน</h2><div class="note bad" style="margin:0 0 10px">ยังไม่ได้ตั้ง — พนักงานยังเข้างานไม่ได้</div>${locBox('al', null, admLocBusy)}</div>`}
-    ${BILLING_ON && bill.state && bill.state !== 'ok' ? `<div class="card"><div class="note ${bill.state === 'due' ? 'warn' : 'bad'}" style="margin:0">${bill.state === 'locked' ? 'พักระบบอยู่ (ค้างชำระ)' : bill.state === 'overdue' ? 'เลยกำหนดชำระแล้ว · พักระบบวันที่ ' + dmy(bill.lockOn) : 'ใกล้ครบกำหนด · เหลือ ' + bill.daysLeft + ' วัน'}</div>
-      ${r.creator ? '<button class="btn" id="sRenew2" style="margin:12px 0 0">รับเงินแล้ว ต่อ 1 เดือน</button>' : ''}</div>` : ''}
-    <div class="card"><h2>เพิ่มพนักงาน</h2>
+      ${sh.group ? '' : `<div class="note warn">ยังไม่ผูกกลุ่ม: เชิญบอทเข้ากลุ่มร้าน แล้วพิมพ์ <b>ผูกร้าน ${esc(sh.id)} ${esc(r.code)}</b></div>`}</div>`;
+  const addC = `    <div class="card"><h2>เพิ่มพนักงาน</h2>
       <div class="srow" style="margin:0"><div class="r"><input class="n" id="nName" placeholder="ชื่อเล่น" maxlength="20"><input class="w" id="nWage" type="number" inputmode="numeric" placeholder="บาท/วัน"></div>
         <div class="r" style="flex-wrap:wrap">${deptPick('nDept', 'หน้าร้าน', depts)}</div>
         <div class="r"><input class="d" id="nDept" value="หน้าร้าน" placeholder="หรือพิมพ์ตำแหน่งใหม่" maxlength="20"><label class="chk"><input type="checkbox" id="nMgr">ผู้จัดการ</label></div>
         ${r.shiftOn ? `<div class="r"><span class="muted" style="font-size:15px;flex:none">กะประจำ</span><select class="d" id="nShift">${r.shifts.map(x => `<option>${esc(x.name)}</option>`).join('')}</select></div>` : ''}</div>
       <button class="btn quiet" id="nAdd" style="margin:10px 0 0">＋ เพิ่มพนักงาน</button>
-      </div>
-    <div class="card"><h2>พนักงาน ${r.staff.filter(e => !e.left).length} คน</h2><div class="list">${emps || '<div class="muted">ยังไม่มีพนักงาน</div>'}</div></div>
-    <div class="more center">${moreBtn('as', (r.creator && BILLING_ON ? 'ค่าบริการ · ' : '') + 'รอบจ่าย · กะ · ปิดร้าน')}</div>
-    ${moreBox('as', paySetHtml('ap', r) + (r.creator && BILLING_ON ? `<div class="card"><h2>ค่าบริการรายเดือน</h2>
+      </div>`;
+  const staffC = `<div class="card"><h2>พนักงาน ${r.staff.filter(e => !e.left).length} คน</h2><div class="list">${emps || '<div class="muted">ยังไม่มีพนักงาน</div>'}</div></div>`;
+  const billC = ((r.creator && BILLING_ON ? `<div class="card"><h2>ค่าบริการรายเดือน</h2>
       <div class="muted">${sh.until ? 'ครบกำหนด ' + dmy(sh.until) : 'ไม่มีวันหมดอายุ'}</div>
       <button class="btn" id="sRenew" style="margin:10px 0 12px">รับเงินแล้ว ต่อ 1 เดือน<small>${sh.until ? 'ยังไม่ครบ = ต่อจากวันเดิม · เลยแล้ว = นับจากวันนี้' : 'เริ่มนับจากวันนี้'}</small></button>
-      <div class="row"><span style="flex:1;font-weight:700">หรือตั้งวันเอง</span><input type="date" id="sUntil" value="${esc(sh.until)}"><button class="small-btn" id="sUntilGo">บันทึก</button></div></div>` : '') + `
-      ${r.gps ? `<div class="card"><h2>ตำแหน่งร้าน</h2>${locBox('al', r.gps, admLocBusy)}</div>` : ''}
-      <div class="card"><h2>📧 ไฟล์ร้านไป Drive เจ้าของ</h2><div class="muted" style="font-size:16px">${r.ownerEmail ? 'ส่งให้ ' + esc(r.ownerEmail) + ' แล้ว · ส่งซ้ำได้' : 'แชร์ไฟล์ชีตร้าน (และรูปเข้างาน) ให้ Gmail ของเจ้าของ'}</div>
+      <div class="row"><span style="flex:1;font-weight:700">หรือตั้งวันเอง</span><input type="date" id="sUntil" value="${esc(sh.until)}"><button class="small-btn" id="sUntilGo">บันทึก</button></div></div>` : ''));
+  const gpsC = `${r.gps ? `<div class="card"><h2>ตำแหน่งร้าน</h2>${locBox('al', r.gps, admLocBusy)}</div>` : ''}`;
+  const mailC = `      <div class="card"><h2>📧 ไฟล์ร้านไป Drive เจ้าของ</h2><div class="muted" style="font-size:16px">${r.ownerEmail ? 'ส่งให้ ' + esc(r.ownerEmail) + ' แล้ว · ส่งซ้ำได้' : 'แชร์ไฟล์ชีตร้าน (และรูปเข้างาน) ให้ Gmail ของเจ้าของ'}</div>
         <div class="row" style="margin-top:8px"><input id="sMail" type="email" inputmode="email" value="${esc(r.ownerEmail || '')}" placeholder="owner@gmail.com" style="flex:1"><button class="small-btn" id="sMailGo">ส่ง</button></div></div>
-      <div class="card"><h2>👑 รหัสเจ้าของ</h2><div class="muted" style="font-size:16px">${r.ownerPassSet ? 'ตั้งไว้แล้ว · ตั้งใหม่ได้ (รหัสเดิมใช้ไม่ได้ทันที)' : 'ยังไม่ตั้ง · เจ้าของใส่รหัสนี้ที่ปุ่ม "👑 เข้าโหมดเจ้าของ" ในแอป'}</div>
+`;
+  const ownC = `      <div class="card"><h2>👑 รหัสเจ้าของ</h2><div class="muted" style="font-size:16px">${r.ownerPassSet ? 'ตั้งไว้แล้ว · ตั้งใหม่ได้ (รหัสเดิมใช้ไม่ได้ทันที)' : 'ยังไม่ตั้ง · เจ้าของใส่รหัสนี้ที่ปุ่ม "👑 เข้าโหมดเจ้าของ" ในแอป'}</div>
         <div class="row" style="margin-top:8px"><input id="sOwnPass" type="password" autocomplete="new-password" maxlength="40" placeholder="อย่างน้อย 6 ตัว" style="flex:1"><button class="small-btn" id="sOwnPassGo">ตั้ง</button></div>
         ${r.ownerPassSet ? `<button class="small-btn ghost" id="sOwnPassOff" style="margin-top:8px">${armed === 'sOwnPassOff' ? 'แตะอีกครั้ง ยกเลิกรหัส' : 'ยกเลิกรหัส (ปิดทางเข้า)'}</button>` : ''}</div>
-      <div class="card"><h2>การใช้งาน</h2>
-      <button class="btn quiet${armed === 'sClose' ? ' confirm' : ''}" id="sClose" style="margin:0">${armed === 'sClose' ? 'แตะอีกครั้ง ยืนยัน' : closed ? 'เปิดใช้งานร้านอีกครั้ง' : 'ปิดการใช้งานร้าน'}<small>${closed ? 'พนักงานกลับมาใช้ได้ทันที' : 'พนักงานร้านนี้จะใช้ไม่ได้ (ข้อมูลยังอยู่)'}</small></button></div>`)}
+`;
+  const useC = `      <div class="card"><h2>การใช้งาน</h2>
+      <button class="btn quiet${armed === 'sClose' ? ' confirm' : ''}" id="sClose" style="margin:0">${armed === 'sClose' ? 'แตะอีกครั้ง ยืนยัน' : closed ? 'เปิดใช้งานร้านอีกครั้ง' : 'ปิดการใช้งานร้าน'}<small>${closed ? 'พนักงานกลับมาใช้ได้ทันที' : 'พนักงานร้านนี้จะใช้ไม่ได้ (ข้อมูลยังอยู่)'}</small></button></div>`;
+  const back = t => `<button class="back" data-as="" id="asBack" style="margin:0 0 8px">‹ ${t}</button>`;
+  const row = (go, ic, label, badge) => `<button class="setrow" data-as="${go}"><span>${ic} ${label}</span><span>${badge ? `<b class="sbad">${badge}</b>` : ''}›</span></button>`;
+  let main;
+  if (sub === 'staff') main = back('พนักงาน') + addC + staffC;
+  else if (sub === 'gps') main = back('ตำแหน่งร้าน') + (r.gps ? `<div class="card"><h2>ตำแหน่งร้าน</h2>${locBox('al', r.gps, admLocBusy)}</div>` : `<div class="card"><h2>ตำแหน่งร้าน</h2>${locBox('al', null, admLocBusy)}</div>`);
+  else if (sub === 'pay') main = back('รอบจ่าย · กะ') + paySetHtml('ap', r);
+  else if (sub === 'nums') main = back('ตัวเลข · เวลา · OT') + `<div class="card">${setGroups(r.items || [], false)}</div>`;
+  else if (sub === 'own') main = back('รหัสเจ้าของ') + ownC;
+  else if (sub === 'mail') main = back('ไฟล์ไป Drive เจ้าของ') + mailC;
+  else if (sub === 'bill' && billC) main = back('ค่าบริการ') + billC;
+  else if (sub === 'use') main = back('การใช้งาน') + useC;
+  else main = info + gpsWarn + billWarn + `<div class="list srows" style="margin-top:12px">
+      ${row('staff', '👥', 'พนักงาน', r.staff.filter(e => !e.left).length + ' คน')}${row('gps', '📍', 'ตำแหน่งร้าน', r.gps ? '' : 'ยังไม่ตั้ง')}${row('pay', '💵', 'รอบจ่าย · กะ')}
+      ${row('nums', '🔢', 'ตัวเลข · เวลา · OT')}${row('own', '👑', 'รหัสเจ้าของ', r.ownerPassSet ? '' : 'ยังไม่ตั้ง')}${row('mail', '📧', 'ไฟล์ไป Drive เจ้าของ')}
+      ${billC ? row('bill', '💳', 'ค่าบริการ') : ''}${row('use', closed ? '🔒' : '🟢', 'การใช้งานร้าน', closed ? 'ปิดอยู่' : '')}</div>
+    ${setGroups(r.items || [], true)}`;
+  app.innerHTML = main + `
     <div class="gap"></div>
     <button class="btn quiet" id="sBack">กลับหน้าร้านทั้งหมด</button>`;
   drawQr(document.getElementById('qrBox'), r.link);
   const $ = id => document.getElementById(id);
   const edit = async (body, keepOpen) => { const res = await act('adminStaffEdit', Object.assign({ shop: sh.id }, body)); if (res && res.ok) { if (!keepOpen) admOpen = ''; loadAdmin(); } };
   const cp = $('sCopy'); if (cp) cp.onclick = () => copyText(r.link);
+  app.querySelectorAll('[data-as]').forEach(b => b.onclick = () => { adm.sub = b.dataset.as; renderAdmShop(app); window.scrollTo(0, 0); });
+  app.querySelectorAll('[data-yn]').forEach(b => b.onclick = async () => {      // รอบ 19k: สวิตช์ตั้งค่าร้าน (แอดมิน)
+    const [i, v] = b.dataset.yn.split(':');
+    const res = await act('adminSetShop', { shop: sh.id, setKey: r.items[+i].key, setValue: v });
+    if (res && res.ok) { r.items[+i].value = v; renderAdmShop(app); }
+  });
+  app.querySelectorAll('[data-set]').forEach(b => b.onclick = async () => {
+    const i = +b.dataset.set, el = $('set' + i);
+    const res = await act('adminSetShop', { shop: sh.id, setKey: r.items[i].key, setValue: el ? el.value : '' });
+    if (res && res.ok) loadAdmin();
+  });
   $('sBack').onclick = () => { adm = { view: 'home' }; renderAdmin(); loadAdmin(); };
   wireDeptPick(app);
-  $('nAdd').onclick = () => {
+  if ($('nAdd')) $('nAdd').onclick = () => {
     const name = $('nName').value.trim(), wage = $('nWage').value;
     if (!name || /\s/.test(name)) return toast('ใส่ชื่อเล่นคำเดียวก่อนนะ', 'bad');
     if (wage === '') return toast('ใส่เงินต่อวันด้วยนะ', 'bad');
@@ -3187,14 +3217,18 @@ var LESSONS = {
     { say: 'สร้างร้านใหม่ใช้ 4 ขั้น น้องพร้อมจะพาทำ', sub: 'นี่เป็นการฝึก สร้างร้านในโหมดฝึกจะไม่เกิดร้านจริง', next: 'เริ่มเลย' }].concat(WZ_LESSON) },
   'adm.shop': { title: 'จัดการร้าน', keys: ['adm.shop'], bare: 1, ok: () => tab === 'admin' && IS_ADMIN, steps: [
     { say: 'หน้านี้จัดการร้านเดียว: ลิงก์ พนักงาน ตำแหน่งร้าน', sub: 'นี่เป็นการฝึก แตะบันทึกในโหมดฝึก ของจริงไม่เปลี่ยน', next: 'เริ่มเลย' },
-    { sel: '#app .card', mood: 'happy', say: 'ลิงก์และรหัสร้าน ส่งให้พนักงานในกลุ่มไลน์', sub: 'ป้าย "ยังไม่ผูกกลุ่ม" = ยังไม่ได้ดึงบอทเข้ากลุ่มร้าน', next: 'เข้าใจแล้ว' },
+    { sel: '#app .card', mood: 'happy', say: 'ลิงก์และรหัสร้าน ส่งให้พนักงานในกลุ่มไลน์', sub: 'ป้าย "ยังไม่ผูกกลุ่ม" = ยังไม่ได้เชิญบอทเข้ากลุ่มร้าน', next: 'เข้าใจแล้ว' },
+    { sel: '#app [data-as="staff"]', tap: 1, mood: 'wink', say: 'แตะ "พนักงาน" เพื่อเพิ่มหรือแก้รายชื่อ' },
     { sel: '#nName', type: 1, mood: 'search', say: 'เพิ่มพนักงาน: ใส่ชื่อเล่นคำเดียว', sub: 'ลองพิมพ์ดู' },
     { sel: '#nWage', type: 1, mood: 'search', say: 'ใส่เงินต่อวัน' },
     { sel: '#nAdd', tap: 1, mood: 'wink', say: 'แตะ "เพิ่มพนักงาน"', sub: 'ในโหมดฝึกชื่อจะไม่ถูกเพิ่มจริง' },
     { sel: '#app [data-eo]', opt: 1, tap: 1, nw: 'g', mood: 'wink', say: 'แก้ข้อมูลพนักงาน แตะ "แก้" ที่ชื่อคนนั้น' },
-    { sel: '#app [data-more="ae"]', opt: 1, nw: 'g', mood: 'search', say: 'ปุ่มเพิ่มเติม: "ย้ายเครื่อง" เมื่อพนักงานเปลี่ยนมือถือ · "ให้ออก" เก็บประวัติไว้',
-      sub: 'ให้ออกแล้วพากลับมาทำงานได้', next: 'เข้าใจแล้ว' },
-    { sel: '#app [data-more="as"]', opt: 1, mood: 'happy', say: 'รอบจ่าย กะ ตำแหน่งร้าน และปิดร้าน อยู่ในปุ่มนี้', next: 'เข้าใจแล้ว' },
+    { sel: '#app [data-more="ae"]', opt: 1, nw: 'g', mood: 'search', say: 'ปุ่มเพิ่มเติม: "ย้ายเครื่อง" เมื่อพนักงานเปลี่ยนมือถือ · "ให้ออก" เก็บประวัติไว้', next: 'เข้าใจแล้ว' },
+    { sel: '#asBack', tap: 1, mood: 'wink', say: 'แตะ ‹ เพื่อกลับ' },
+    { sel: '#app .srows', nw: 'k', mood: 'happy', say: 'แถวที่มี › แตะเข้าไปตั้งค่าเรื่องนั้น: ตำแหน่งร้าน รอบจ่าย กะ รหัสเจ้าของ', next: 'เข้าใจแล้ว' },
+    { sel: '#app .tgl', opt: 1, nw: 'k', mood: 'wink', say: 'สวิตช์เปิด/ปิดฟีเจอร์ของร้าน แตะแล้วเปลี่ยนทันที', next: 'เข้าใจแล้ว' },
+    { sel: '#app [data-as="nums"]', tap: 1, nw: 'k', mood: 'happy', say: 'ตั้งค่า OT อยู่ใน "ตัวเลข · เวลา · OT" แตะเลย' },
+    { sel: '#app [data-set]', opt: 1, nw: 'k', mood: 'search', say: 'OT: โหมดคิด OT · รอบแรกกี่นาที · รอบถัดไป · บาทต่อรอบ', sub: 'แก้ช่อง แล้วแตะ "บันทึก" ที่แถวเดียวกัน', next: 'เข้าใจแล้ว' },
     END('เย้~ จัดการร้านเป็นแล้ว!')] },
   'boss.shift': { title: 'จัดตารางกะ', keys: ['boss.shift'], ok: () => !!(S.me.boss && S.shift), steps: [
     { say: 'หน้านี้จัดตารางกะของทุกคนน้า', sub: T_IN, next: 'เริ่มเลย' },
