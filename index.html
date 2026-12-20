@@ -400,7 +400,7 @@ const MON = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','ม�
 const MON_FULL = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 
 let S = null;            // สถานะล่าสุดจากเซิร์ฟเวอร์
-const APP_V = '2026-12-19k';
+const APP_V = '2026-12-19l';
 const KS = ':' + String(API_URL).slice(-24);   // ต่อท้ายคีย์ localStorage ทุกตัว กันชนกับระบบอื่นที่ใช้โดเมน github.io เดียวกัน
 const LK = 'kp.liff:' + String(API_URL).slice(-24);   // คีย์จำ LIFF ID แยกตามระบบ   // รุ่นหน้าแอป — ขึ้นท้ายจอ ไว้เช็คว่าอัปไฟล์ใหม่ขึ้น GitHub แล้วจริง (แก้ทุกครั้งที่ปล่อยรุ่นใหม่)
 /** ป้ายท้ายจอ: รุ่นหน้าแอป + เปิดจากที่ไหน (กลุ่ม = กดเข้างานแล้วแจ้งกลุ่มเองได้) */
@@ -648,7 +648,7 @@ function prefetchTabs() {
   prefetched = true;
   setTimeout(async () => {
     try {
-      if (S.me && S.me.boss && !S.me.noClock) { await sleep(300); if (!bossCache.home && !S.maint) { const r = await api('bossToday', { date: bossDate }); if (r && r.ok && !PRACTICE) { bossCache.home = r; bossCache.today = r; } } }
+      if (S.me && S.me.boss && !S.me.acct && !S.me.noClock) { await sleep(300); if (!bossCache.home && !S.maint) { const r = await api('bossToday', { date: bossDate }); if (r && r.ok && !PRACTICE) { bossCache.home = r; bossCache.today = r; } } }
       if (S.me && !S.me.noClock && !myText) { const r = await api('my'); if (r && r.ok && !PRACTICE && !myText) myText = r.text || ''; }
       if (S.me && !auditData) { const r = await api('audit', { period: auditPeriod }); if (r && r.ok && !PRACTICE && !auditData) auditData = r; }
     } catch (e) {}
@@ -1834,6 +1834,7 @@ async function loadBoss() {
   const k = bossTab, g = TUT_GEN;
   try {
     let r;
+    if (S.me.acct && k !== 'pay') { bossTab = 'pay'; return loadBoss(); }
     if (k === 'home') {
       r = await api('bossToday', { date: bossDate });
       try { const lv = await api('bossLeaves'); if (lv && lv.ok) bossCache.leaves = lv; } catch (e) {}
@@ -1852,6 +1853,7 @@ async function loadBoss() {
 function renderBoss() {
   moreReset(tab + '/' + bossTab + '/' + bossOpen);
   const TITLES = { today: 'วันนี้', leaves: 'ใบลา', shift: 'ตารางกะ', pay: 'จ่ายเงิน', set: 'ตั้งค่า' };
+  if (S.me.acct && bossTab !== 'pay') { bossTab = 'pay'; loadBoss(); }   // รอบ 19l: ฝ่ายบัญชี = เห็นเฉพาะเรื่องเงิน
   if (bossTab === 'shift' && !S.shift) bossTab = 'today';
   if (bossTab === 'pay' && S.me.money === false) bossTab = 'home';
   if (bossTab === 'set' && !S.me.owner) bossTab = 'home';
@@ -1867,7 +1869,7 @@ function renderBoss() {
   else body = bossSetHtml(r);
   const app = document.getElementById('app');
   const scopeNote = S.me.scope ? `<div class="note" style="margin:0 0 10px">👁 เห็นเฉพาะพนักงานของ${esc(S.me.scope)} (คนประจำสาขา + คนที่มาช่วยวันนั้น)</div>` : '';   // รอบ A-4
-  const head = bossTab === 'home' ? '' : bossTab === 'set' ? `<div class="sethead"><button data-s="home" id="bBack" aria-label="กลับ">‹</button><b>⚙️ ตั้งค่า</b></div>` : `<div class="bhead"><button class="back" data-s="home" id="bBack">‹ ${TITLES[bossTab] || ''}</button></div>`;   // รอบ 19i: กริด → เข้าหน้า → ‹ กลับ
+  const head = S.me.acct ? '' : bossTab === 'home' ? '' : bossTab === 'set' ? `<div class="sethead"><button data-s="home" id="bBack" aria-label="กลับ">‹</button><b>⚙️ ตั้งค่า</b></div>` : `<div class="bhead"><button class="back" data-s="home" id="bBack">‹ ${TITLES[bossTab] || ''}</button></div>`;   // รอบ 19i: กริด → เข้าหน้า → ‹ กลับ
   app.innerHTML = head + scopeNote + body;
   app.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { bossTab = b.dataset.s; bossOpen = ''; setSub = ''; renderBoss(); loadBoss(); });
   wireBoss(app);
@@ -3132,13 +3134,13 @@ var LESSONS = {
     { sel: '[data-more="audit"]', tap: 1, mood: 'wink', say: 'อยากดูงวดก่อน แตะ ⋯' },
     { sel: '#app [data-p]', mood: 'happy', say: 'แตะปุ่มนี้เพื่อสลับไปดูงวดก่อน', next: 'เข้าใจแล้ว' },
     END('เย้~ ดูประวัติแก้ไขเป็นแล้ว!')] },
-  'boss.home': { title: 'หน้าแรกผู้จัดการ', keys: ['boss.home'], ok: () => !!S.me.boss, steps: [
+  'boss.home': { title: 'หน้าแรกผู้จัดการ', keys: ['boss.home'], ok: () => !!S.me.boss && !S.me.acct, steps: [
     { say: 'นี่คือหน้าแรกของเจ้าของ/ผู้จัดการน้า~ ทุกอย่างอยู่ในช่องใหญ่ๆ', sub: T_IN, next: 'เริ่มเลย' },
     { sel: '#app .alertstrip', opt: 1, nw: 'i', mood: 'sweat', say: 'แถบแดง = มีคนที่ต้องตัดสินใจ เช่น ไม่มา แต่ไม่ได้ลา', sub: 'แตะแล้วเลือกได้ว่า มาแล้วลืมกด / ลืมลงเวลา / ขาด', next: 'เข้าใจแล้ว' },
     { sel: '#app .grid2', mood: 'search', say: 'แตะช่องที่อยากเข้า · เลขแดงที่มุม = มีเรื่องรอ', sub: 'วันนี้ · ใบลา · เงิน · ตั้งค่า (เจ้าของ) · ตารางกะ (ร้านที่ใช้กะ)', next: 'เข้าใจแล้ว' },
     { sel: '#app [data-s="leaves"]', mood: 'happy', say: 'ช่อง "ใบลา" มีเลขบอกจำนวนใบที่รออนุมัติ', next: 'เข้าใจแล้ว' }].concat(BOSS_HELP, [
     END('เย้~ รู้จักหน้าแรกแล้ว!')]) },
-  'boss.today': { title: 'หน้าผู้จัดการ', keys: ['boss.today', 'audit'], ok: () => !!S.me.boss, steps: [
+  'boss.today': { title: 'หน้าผู้จัดการ', keys: ['boss.today', 'audit'], ok: () => !!S.me.boss && !S.me.acct, steps: [
     { say: 'สวัสดีน้า~ น้องพร้อมจะพาดูหน้าผู้จัดการ', sub: T_IN, next: 'เริ่มเลย' },
     { sel: '#app .card .list', mood: 'search', say: 'นี่คือทุกคนวันนี้ ใครมา ใครสาย ใครยังไม่มา', sub: 'รายชื่อในโหมดฝึกเป็นตัวอย่าง · ป้ายสีฟ้า = สาขาประจำของคนนั้น', next: 'เข้าใจแล้ว' },
     { sel: '#askCard', opt: 1, nw: 'i', mood: 'sweat', say: 'ใครไม่มา ไม่ได้ลา เลยเวลาเข้างานแล้ว จะขึ้นกล่องแดงตรงนี้', sub: 'แตะชื่อ แล้วเลือก "มาแล้ว ลืมกด" (ใส่เวลาให้ ไม่ปรับ) · "ลืมลงเวลา" (ได้ค่าแรงบางส่วน) · "ขาดงาน"', next: 'เข้าใจแล้ว' },
@@ -3150,7 +3152,7 @@ var LESSONS = {
     { sel: '#tabs [data-tab="audit"]', tap: 1, mood: 'happy', say: 'ทุกการแก้ ทุกคนในร้านเห็นที่หน้า "ประวัติ" แตะดูเลย' },
     { sel: '#app .list .item', mood: 'party', say: 'นี่ไง การแก้เมื่อกี้ ขึ้นชื่อคุณกับเหตุผลด้วย', sub: 'พนักงานเห็นเหมือนกัน แก้อะไรต้องมีเหตุผลน้า', next: 'เข้าใจแล้ว' },
     END('เย้~ แก้เวลาพนักงานเป็นแล้ว!')] },
-  'boss.leaves': { title: 'ติ๊กใบลา', keys: ['boss.leaves'], ok: () => !!S.me.boss, steps: [
+  'boss.leaves': { title: 'ติ๊กใบลา', keys: ['boss.leaves'], ok: () => !!S.me.boss && !S.me.acct, steps: [
     { say: 'หน้านี้ดูใบลาของทุกคนน้า', sub: T_IN, next: 'เริ่มเลย' },
     { sel: '#blkD', opt: 1, nw: 'g', when: () => CO() && !!S.me.canDecide, mood: 'search', say: 'ตั้งวันห้ามลากิจ: เลือกวันที่ แล้วแตะ "ห้ามวันนี้"',
       sub: 'วันที่ห้าม พนักงานยังขอได้ แต่ต้องรอคุณตัดสิน · ยกเลิกแตะ "เปิดให้ลา"', next: 'เข้าใจแล้ว' },
@@ -3230,7 +3232,7 @@ var LESSONS = {
     { sel: '#app [data-as="nums"]', tap: 1, nw: 'k', mood: 'happy', say: 'ตั้งค่า OT อยู่ใน "ตัวเลข · เวลา · OT" แตะเลย' },
     { sel: '#app [data-set]', opt: 1, nw: 'k', mood: 'search', say: 'OT: โหมดคิด OT · รอบแรกกี่นาที · รอบถัดไป · บาทต่อรอบ', sub: 'แก้ช่อง แล้วแตะ "บันทึก" ที่แถวเดียวกัน', next: 'เข้าใจแล้ว' },
     END('เย้~ จัดการร้านเป็นแล้ว!')] },
-  'boss.shift': { title: 'จัดตารางกะ', keys: ['boss.shift'], ok: () => !!(S.me.boss && S.shift), steps: [
+  'boss.shift': { title: 'จัดตารางกะ', keys: ['boss.shift'], ok: () => !!(S.me.boss && !S.me.acct && S.shift), steps: [
     { say: 'หน้านี้จัดตารางกะของทุกคนน้า', sub: T_IN, next: 'เริ่มเลย' },
     { sel: '#app button[data-sc]', tap: 1, mood: 'wink', say: 'แตะช่องเพื่อเปลี่ยนกะ', sub: 'แตะอีก = กะถัดไป · บันทึกให้เองทันที' },
     { sel: '#app button[data-sn]', mood: 'search', say: 'แตะชื่อคน = ตั้งกะทั้งสัปดาห์ทีเดียว', next: 'เข้าใจแล้ว' },
