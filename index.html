@@ -400,7 +400,7 @@ const MON = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','ม�
 const MON_FULL = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 
 let S = null;            // สถานะล่าสุดจากเซิร์ฟเวอร์
-const APP_V = '2026-12-22e';
+const APP_V = '2026-12-23a';
 const KS = ':' + String(API_URL).slice(-24);   // ต่อท้ายคีย์ localStorage ทุกตัว กันชนกับระบบอื่นที่ใช้โดเมน github.io เดียวกัน
 const LK = 'kp.liff:' + String(API_URL).slice(-24);   // คีย์จำ LIFF ID แยกตามระบบ   // รุ่นหน้าแอป — ขึ้นท้ายจอ ไว้เช็คว่าอัปไฟล์ใหม่ขึ้น GitHub แล้วจริง (แก้ทุกครั้งที่ปล่อยรุ่นใหม่)
 /** ป้ายท้ายจอ: รุ่นหน้าแอป + เปิดจากที่ไหน (กลุ่ม = กดเข้างานแล้วแจ้งกลุ่มเองได้) */
@@ -933,6 +933,8 @@ function wireLoc(p, onPick, setBusy) {
     let pos = null;
     try { pos = await getBestPosition(); } catch (e) { toast('❌ ' + e.message, 'bad', 9000); }
     setBusy('');
+    if (pos && (posOld(pos) || pos.coords.accuracy > 50))   // ตำแหน่งร้านผิด = ทุกคนเข้างานไม่ได้ → ไม่แม่นไม่ให้ตั้ง
+      return toast('❌ ตำแหน่งยังไม่แม่นพอ (คลาด ±' + Math.round(pos.coords.accuracy) + ' ม.)\nใช้มือถือยืนหน้าร้านแล้วกดใหม่ หรือวางลิงก์ Google Maps', 'bad', 9000);
     if (pos) onPick(pos.coords.latitude, pos.coords.longitude);
   };
 }
@@ -1619,14 +1621,18 @@ async function doClose(time) {
 // เริ่มหาตำแหน่งตั้งแต่เห็นปุ่มเข้างาน (ไม่ใช่ตอนกด) → กดแล้วบันทึกเลย · หยุดหาเมื่อเข้างานแล้ว/ออกจากหน้า/ปิดจอ (ประหยัดแบต)
 const GPS = { st: '', best: null, at: 0, id: null };   // st: '' | wait | ok | deny | none
 let LAST_PERF = null;                                   // เวลาที่ใช้หาตำแหน่งของการกดครั้งล่าสุด (โชว์ในจอยืนยัน)
+/** มือถือบางรุ่นส่งตำแหน่งที่จำไว้เก่าๆ (เช่นที่บ้าน) มาก่อน → เก่าเกิน 20 วิ ถือว่ายังไม่ใช่ตำแหน่งตอนนี้ */
+function posAge(p) { return p && p.timestamp ? Math.max(0, Date.now() - p.timestamp) : 0; }
+function posOld(p) { return posAge(p) > 20000; }
 function gpsWarm() {
   if (PRACTICE || GPS.id !== null || GPS.st === 'deny') return;
   if (!navigator.geolocation) { GPS.st = 'none'; return; }
   if (GPS.st !== 'ok') GPS.st = 'wait';
   try {
     GPS.id = navigator.geolocation.watchPosition(p => {
-      // เก็บค่าที่แม่นที่สุด แต่ถ้าค่าเดิมเก่าเกิน 15 วิ เอาค่าใหม่ (คนเดินเข้าร้านอยู่)
-      if (!GPS.best || p.coords.accuracy <= GPS.best.coords.accuracy || Date.now() - GPS.at > 15000) { GPS.best = p; GPS.at = Date.now(); }
+      if (posOld(p)) return;
+      // เก็บค่าที่แม่นที่สุด แต่ถ้าค่าเดิมเก่าเกิน 4 วิ เอาค่าใหม่ (คนเดินเข้าร้านอยู่)
+      if (!GPS.best || p.coords.accuracy <= GPS.best.coords.accuracy || Date.now() - GPS.at > 4000) { GPS.best = p; GPS.at = Date.now(); }
       GPS.st = 'ok'; gpsPaint();
     }, err => {
       if (err.code === 1) { GPS.st = 'deny'; gpsStop(); }
@@ -1637,6 +1643,8 @@ function gpsWarm() {
 function gpsStop() {
   if (GPS.id !== null) { try { navigator.geolocation.clearWatch(GPS.id); } catch (e) {} GPS.id = null; }
 }
+/** ใช้ตำแหน่งไปแล้ว = ทิ้ง · กดใหม่ต้องวัดใหม่ (เดิมกดซ้ำเร็วๆ ส่งตำแหน่งเดิมที่ไม่ผ่านไปอีก) */
+function gpsReset() { GPS.best = null; GPS.at = 0; if (GPS.st === 'ok') GPS.st = ''; }
 /** ตำแหน่งที่เพิ่งได้ (ไม่เกิน 20 วิ · คลาดไม่เกิน 50 ม. · รัศมีร้านขั้นต่ำ 100 ม.) → ใช้เข้างานได้ทันที */
 function gpsFresh() { const p = GPS.best; return p && Date.now() - GPS.at < 20000 && p.coords.accuracy <= 50 ? p : null; }
 function gpsLight() {
@@ -1669,7 +1677,7 @@ function showDone(action, res, ms) {
     <button class="btn${ok ? ' green' : ''}" id="doneOk" type="button">${ok ? 'ตกลง' : 'ปิด แล้วลองใหม่'}</button>
     ${perf ? `<div class="muted" style="font-size:12px;margin-top:8px">⏱ ${esc(perf)}</div>` : ''}</div>`;
   el.hidden = false;
-  document.getElementById('doneOk').onclick = () => { el.hidden = true; };
+  document.getElementById('doneOk').onclick = () => { el.hidden = true; if (!ok) { gpsReset(); gpsPaint(); } };   // ไม่ผ่าน → วัดตำแหน่งใหม่ตั้งแต่ปิดจอนี้
   LAST_PERF = null;
   return true;
 }
@@ -1704,8 +1712,9 @@ async function checkIn() {
   if (GPS.st === 'deny' || GPS.st === 'none') GPS.st = '';   // ได้ตำแหน่งแล้ว = อนุญาตแล้ว
   busy.checkin = false;
   gpsStop();
+  gpsReset();
   const c = pos.coords;
-  act('checkin', { lat: c.latitude, lng: c.longitude, acc: Math.round(c.accuracy), at: tap, photo: photo || undefined, cam: photo ? PHOTO_CAM : undefined },
+  act('checkin', { lat: c.latitude, lng: c.longitude, acc: Math.round(c.accuracy), age: Math.round(posAge(pos) / 1000), at: tap, photo: photo || undefined, cam: photo ? PHOTO_CAM : undefined },
       s => { s.today = { status: ST_WORK, in: hhmm(tap), out: '', early: '', rounds: 0 }; });
 }
 
@@ -1820,16 +1829,17 @@ function getBestPosition(maxMs, goodAcc) {
   maxMs = maxMs || 10000; goodAcc = goodAcc || 25;
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) return reject(new Error('เครื่องนี้ใช้ GPS ไม่ได้ — ใช้วิธีแชร์ตำแหน่งในแชทแทน'));
-    let best = null, done = false, id = null;
+    let best = null, old = null, done = false, id = null;
     const finish = err => {
       if (done) return; done = true;
       if (id !== null) navigator.geolocation.clearWatch(id);
       clearTimeout(timer);
-      if (best) resolve(best);
+      if (best || old) resolve(best || old);          // ได้แต่ตำแหน่งเก่า = ส่งไปให้เซิร์ฟเวอร์ตัดสิน (ไม่ทำให้ใครกดไม่ได้เพิ่ม)
       else reject(err || new Error('หาตำแหน่งไม่เจอ ลองออกไปที่โล่งแล้วกดใหม่'));
     };
     const timer = setTimeout(() => finish(), maxMs);
     id = navigator.geolocation.watchPosition(p => {
+      if (posOld(p)) { old = p; return; }
       if (!best || p.coords.accuracy < best.coords.accuracy) best = p;
       if (p.coords.accuracy <= goodAcc) finish();
     }, err => {
@@ -2688,7 +2698,6 @@ function drawQr(el, text) {
 
 // ---------- โหมดแอดมิน (ผู้ให้บริการ): ร้านทั้งหมด · สร้างร้าน 4 ขั้น · จัดการพนักงาน ----------
 let adm = { view: 'home' }, admData = {};
-const WZ_KEY = 'kp.wizard' + KS;
 // ---------- รอบจ่ายเงิน + กะ (ใช้ร่วมกัน: wizard · ตั้งค่าเจ้าของ · หน้าร้านแอดมิน) ----------
 const CYCLES = [['ครึ่งเดือน', 'ครึ่งเดือน', 'แบบลาบรื่น'], ['เดือน', 'รายเดือน', 'เดือนละครั้ง'], ['สัปดาห์', 'รายสัปดาห์', 'ทุกสัปดาห์']];
 const DOW_ALL = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'], DOW_FULL = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
@@ -2804,74 +2813,7 @@ function wirePaySet(p, redraw, saveCyc, saveSh) {
   };
 }
 
-const WZ_NEW = () => ({ step: 1, name: '', owner: '', email: '', lat: null, lng: null, gps: '', open: '10:00', close: '21:00',
-                        holidays: ['จ'], type: 'food', ot: true, food: true, fine: false, until: '', tune: '',
-                        otBaht: 50, otFirst: 30, otStep: 60, foodBaht: 40, fineBaht: 5, graceMin: 2, passFee: 100,
-                        depts: ['หน้าร้าน', 'ครัว', 'แคชเชียร์'], staff: [{ name: '', wage: '', dept: 'หน้าร้าน', manager: false }],
-                        addDept: false, paste: '', cyc: { kind: 'ครึ่งเดือน', cut: 15, dow: 'จ' }, sh: { on: false, list: SH_DEF() } });
-let wz = (function () {
-  try {
-    const w = Object.assign(WZ_NEW(), JSON.parse(localStorage.getItem(WZ_KEY) || '{}'));
-    if (!Array.isArray(w.staff)) w.staff = [];
-    if (!w.cyc || !w.cyc.kind) w.cyc = WZ_NEW().cyc;
-    if (!w.sh || !Array.isArray(w.sh.list)) w.sh = WZ_NEW().sh;
-    return w;
-  } catch (e) { return WZ_NEW(); }
-})();
-function saveWz() { if (PRACTICE) return; try { localStorage.setItem(WZ_KEY, JSON.stringify(Object.assign({}, wz, { gps: wz.gps === 'busy' ? '' : wz.gps }))); } catch (e) {} }
-// ประเภทร้าน = ตั้งค่าเริ่มต้นให้ แล้วกด "ปรับตัวเลข" แก้ต่อได้
-const TYPES = [
-  { id: 'food', name: 'ร้านอาหาร', sub: 'มี OT + ค่าอาหาร', ot: true, food: true, otBaht: 50, foodBaht: 40 },
-  { id: 'cafe', name: 'คาเฟ่', sub: 'ไม่มี OT · มีค่าอาหาร', ot: false, food: true, otBaht: 50, foodBaht: 40 },
-  { id: 'night', name: 'ร้านเปิดดึก', sub: 'OT หลังปิดร้าน', ot: true, food: true, otBaht: 60, foodBaht: 50 },
-  { id: 'custom', name: 'กำหนดเอง', sub: 'ตั้งเองทุกอย่าง' }
-];
 const WEEK = ['จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส', 'อา'];
-const addMonthKey = n => { const d = new Date(nowMs()), day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n);
-  d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-
-/** กติกาชื่อเดียวกับเซิร์ฟเวอร์ (nameErr_ ใน Code.gs) */
-function nameErr(n) {
-  if (n.length > 20) return 'ชื่อยาวไม่เกิน 20 ตัว';
-  if (!/^[฀-๿a-zA-Z0-9]+$/.test(n)) return 'ใช้ได้แค่ตัวไทย อังกฤษ หรือตัวเลข (ไม่มีจุด ขีด หรือสัญลักษณ์)';
-  if (/^\d+$/.test(n) || /^\d+แรง/.test(n)) return 'ชื่อเหมือนตัวเลข/จำนวนแรง ใช้ไม่ได้';
-  if (['เหตุผล', 'เพราะ', 'ยืนยัน', 'พรุ่งนี้', 'วันนี้', 'เมื่อวาน', 'ทุกคน'].indexOf(n) >= 0) return 'ชื่อซ้ำกับคำในคำสั่ง ใช้ไม่ได้';
-  return '';
-}
-
-/** ตรวจการ์ดพนักงานทีละคน → { errs: [ข้อความต่อแถว], ok, list } */
-function staffCheck() {
-  const errs = [], seen = {}, list = [];
-  if (wz.owner.trim()) seen[wz.owner.trim()] = 1;
-  wz.staff.forEach((p, i) => {
-    const name = String(p.name || '').trim(), wage = String(p.wage === undefined ? '' : p.wage).trim();
-    let e = '';
-    if (!name && !wage) { errs[i] = ''; return; }                       // แถวว่าง = ข้าม
-    if (!name) e = 'ใส่ชื่อเล่นก่อน';
-    else if (/\s/.test(name)) e = 'ชื่อเล่นต้องเป็นคำเดียว (ไม่มีเว้นวรรค)';
-    else if (nameErr(name)) e = nameErr(name);
-    else if (seen[name]) e = `ชื่อ “${name}” ซ้ำ`;
-    else if (wage === '' || !isFinite(+wage) || +wage < 0) e = 'ใส่เงินต่อวันเป็นตัวเลข';
-    errs[i] = e;
-    if (name) seen[name] = 1;
-    if (!e) list.push({ name, wage: +wage, dept: p.dept || '', manager: !!p.manager, shift: p.shift || '' });
-  });
-  return { errs, ok: errs.every(e => !e), list };
-}
-function parsePaste(txt) {
-  const out = [], errs = [];
-  String(txt || '').split('\n').forEach((line, i) => {
-    const t = line.trim().split(/\s+/).filter(String);
-    if (!t.length) return;
-    const wi = t.findIndex((x, j) => j > 0 && /^\d+(\.\d+)?$/.test(x.replace(/,/g, '')));
-    if (wi < 0) { errs.push(`บรรทัด ${i + 1} “${t[0]}” ยังไม่มีค่าแรง`); return; }
-    if (wi > 1) { errs.push(`บรรทัด ${i + 1} ชื่อต้องเป็นคำเดียว (“${t.slice(0, wi).join(' ')}”)`); return; }
-    out.push({ name: t[0], wage: +t[wi].replace(/,/g, ''), dept: t.slice(wi + 1).join(' ') });
-  });
-  return { staff: out, errs };
-}
-
 async function loadAdmin() {
   const v = adm.view;
   try {
@@ -2891,10 +2833,8 @@ function renderAdmin() {
   document.getElementById('date').hidden = true;
   document.getElementById('title').textContent = 'แอดมินโคตรพร้อม';
   moreReset('admin/' + adm.view + '/' + (adm.shop || '') + '/' + admOpen);
-  document.getElementById('who').textContent = adm.view === 'wizard' ? 'สร้างร้านใหม่' : adm.view === 'shop' ? 'จัดการร้าน' : 'ร้านทั้งหมด';
+  document.getElementById('who').textContent = adm.view === 'shop' ? 'จัดการร้าน' : 'ร้านทั้งหมด';
   const app = document.getElementById('app');
-  if (adm.view === 'wizard') return renderWizard(app);
-  if (adm.view === 'done') return renderDone(app);
   if (adm.view === 'shop') return renderAdmShop(app);
 
   const r = admData.home;
@@ -2923,15 +2863,12 @@ function renderAdmin() {
     body = `<div class="stat3"><div><b>${r.shops.length}</b><span>ร้าน</span></div><div><b>${r.staffTotal}</b><span>พนักงาน</span></div>
         ${BILLING_ON ? `<div><b style="color:${r.owe ? 'var(--bad)' : 'var(--warn)'}">${r.owe || r.due || 0}</b><span>${r.owe ? 'ค้างชำระ' : 'ใกล้ครบกำหนด'}</span></div>` :
           `<div><b style="color:var(--warn)">${r.shops.filter(x => !x.group && x.status !== 'ปิด').length}</b><span>ยังไม่ผูกกลุ่ม</span></div>`}</div>
-      <button class="btn" id="aNew">+ สร้างร้านใหม่<small>4 ขั้น ไม่ต้องเขียนโค้ด</small></button>
       ${r.creator ? `<div class="more center">${BILLING_ON ? moreBtn('sys', 'ตั้งค่าการเก็บเงิน') : ''} ${moreBtn('adm', 'แอดมิน')}</div>${BILLING_ON ? moreBox('sys', sysBox) : ''}${moreBox('adm', admBox())}` :
         '<div class="note" style="margin:0 0 12px">คุณเป็นแอดมิน · เห็นเฉพาะร้านที่คุณสร้าง</div>'}<div class="gap"></div>
       <div class="card"><h2>ร้านทั้งหมด</h2>${items ? `<div class="list">${items}</div>` :
         `<div class="center"><div class="hm" style="line-height:0">${nongSvg('happy', 100)}</div><div class="muted">ยังไม่มีร้านเลย มาสร้างร้านแรกกัน~</div></div>`}</div>`;
   }
   app.innerHTML = body;
-  const n = document.getElementById('aNew');
-  if (n) n.onclick = () => { adm = { view: 'wizard' }; renderAdmin(); };
   if (moreOpen === 'sys' && !admData.sys) api('adminSystem').then(x => { admData.sys = x; if (adm.view === 'home') renderAdmin(); }).catch(() => {});
   const ys = document.getElementById('ySave');
   if (ys) ys.onclick = async () => {
@@ -2968,208 +2905,6 @@ function admBox() {
     <div class="field"><label for="aaName">ชื่อ</label><input id="aaName" autocomplete="off" placeholder="เช่น พี่โอ๋"></div>
     <div class="field"><label for="aaUid">LINE userId</label><input id="aaUid" autocomplete="off" placeholder="U…" style="font-family:monospace"></div>
     <button class="small-btn" id="aaGo" style="width:100%">+ ตั้งเป็นแอดมิน</button></div>`;
-}
-
-function renderWizard(app) {
-  const st = wz.step, steps = `<div class="steps">${[1, 2, 3, 4].map(i => `<i class="${i <= st ? 'on' : ''}"></i>`).join('')}</div>`;
-  const nav = (next, nextLbl) => `<div class="row" style="flex-wrap:nowrap;margin-top:6px">
-      <button class="btn quiet" id="wzBack" style="width:120px;flex:none;min-height:64px">${st === 1 ? 'ยกเลิก' : 'กลับ'}</button>
-      <button class="btn" id="wzNext" style="min-height:64px;font-size:24px" ${next ? '' : 'disabled'}>${nextLbl || 'ถัดไป'}</button></div>`;
-  const okName = () => !!(wz.name.trim() && wz.owner.trim() && !/\s/.test(wz.owner.trim()));
-  const otTxt = () => `รอบละ ${baht(wz.otBaht)} บาท · ได้รอบแรกเมื่อเลย${wz.sh.on ? 'เวลาเลิกกะ' : 'ปิดร้าน'} ${wz.otFirst} นาที · ต่อไปทุก ${wz.otStep} นาที`;
-  const fineTxt = () => `นาทีละ ${baht(wz.fineBaht)} บาท${+wz.graceMin ? ` · สายไม่เกิน ${wz.graceMin} นาทีไม่หัก` : ''} · ขอเข้าสาย ${baht(wz.passFee)} บาท`;
-  const num = (id, label, key, unit) => `<label for="${id}">${label}${unit ? ` <span class="muted" style="font-size:14px">(${unit})</span>` : ''}</label>
-      <input type="number" inputmode="decimal" min="0" id="${id}" data-num="${key}" value="${esc(wz[key])}">`;
-  let h = '';
-  if (st === 1) {
-    h = `${steps}<div class="stepname">ขั้น 1 · ข้อมูลร้าน</div><div class="card">
-      <div class="field"><label for="wName">ชื่อร้าน</label><input id="wName" value="${esc(wz.name)}" maxlength="60"></div>
-      <div class="field"><label for="wOwner">ชื่อเล่นเจ้าของร้าน (คำเดียว)</label><input id="wOwner" value="${esc(wz.owner)}" maxlength="20"></div>
-      <div class="field"><label for="wEmail">Gmail เจ้าของร้าน (ไม่บังคับ)</label><input id="wEmail" type="email" inputmode="email" value="${esc(wz.email || '')}" placeholder="ส่งไฟล์ข้อมูลร้านไปไว้ใน Drive ของเจ้าของ" autocomplete="off"></div>
-      <div class="field"><span class="lb">ตำแหน่งร้าน</span>${locBox('wl', wz.lat !== null ? { lat: wz.lat, lng: wz.lng } : null, wz.gps)}</div>
-      <div class="row" style="flex-wrap:nowrap"><div class="field" style="flex:1"><label for="wOpen">เวลาเข้างาน</label><input type="time" id="wOpen" value="${esc(wz.open)}"></div>
-        <div class="field" style="flex:1"><label for="wClose">เวลาปิดร้าน</label><input type="time" id="wClose" value="${esc(wz.close)}"></div></div>
-      <div class="field" style="margin:0"><span class="lb">วันหยุดร้าน</span><div class="days">${WEEK.map(d => `<button data-d="${d}" class="${wz.holidays.indexOf(d) >= 0 ? 'on' : ''}" aria-pressed="${wz.holidays.indexOf(d) >= 0}">${d}</button>`).join('')}</div></div>
-      </div>${nav(okName())}
-      ${wz.lat === null ? '<div class="muted center" style="margin-top:8px">ยังไม่มีตำแหน่งก็ไปต่อได้ ตั้งทีหลังในหน้าร้านได้</div>' : ''}`;
-  } else if (st === 2) {
-    const tg = (key, title, sub, tuneKey, fields) => `<div class="tg" style="flex-wrap:wrap;padding:6px 0"><span>${title}<small id="sub_${key}">${sub}</small></span>
-        <input type="checkbox" class="sw" id="w_${key}" ${wz[key] ? 'checked' : ''} aria-label="${title}"></div>
-      ${wz[key] ? `<div style="margin:-2px 0 8px"><button class="tune-btn" data-tune="${tuneKey}" aria-expanded="${wz.tune === tuneKey}">${wz.tune === tuneKey ? 'ปิด' : 'ปรับตัวเลข ›'}</button></div>
-        ${wz.tune === tuneKey ? `<div class="tune">${fields}</div>` : ''}` : ''}`;
-    h = `${steps}<div class="stepname">ขั้น 2 · ประเภทร้าน + ตัวเลข</div>
-      <div class="types">${TYPES.map(t => `<button data-type="${t.id}" class="${wz.type === t.id ? 'on' : ''}">${t.name}<small>${t.sub}</small></button>`).join('')}</div>
-      <div class="gap"></div><div class="card" style="padding:6px 18px">
-        ${tg('ot', 'มี OT', otTxt(), 'ot', num('nOtB', 'บาทต่อรอบ', 'otBaht', 'บาท') + num('nOtF', 'ได้รอบแรกเมื่อเลยเวลาปิด', 'otFirst', 'นาที') + num('nOtS', 'รอบถัดไปทุก', 'otStep', 'นาที'))}
-        ${tg('food', 'ค่าอาหาร', `วันละ ${baht(wz.foodBaht)} บาท`, 'food', num('nFood', 'ค่าอาหารต่อวัน', 'foodBaht', 'บาท'))}
-        ${tg('fine', 'หักสาย', fineTxt(), 'fine', num('nFine', 'หักนาทีละ', 'fineBaht', 'บาท') + num('nGrace', 'สายไม่เกินกี่นาทีไม่หัก', 'graceMin', 'นาที') + num('nPass', 'ค่าขอเข้าสาย ต่อครั้ง', 'passFee', 'บาท'))}
-      </div>
-      <div class="card"><h2>💰 รอบจ่ายเงิน</h2>${cycleBox('wc', wz.cyc, wz.tune === 'cyc')}</div>
-      <div class="card"><h2>📅 หักแรงต่อวัน</h2><div class="muted" style="font-size:16px">ลา/ขาดแต่ละวัน หักกี่แรง · ${wz.ded ? 'ตั้งเองแล้ว' : 'ใช้ตารางมาตรฐาน'}</div>
-        <div class="more center">${moreBtn('wded', wz.ded ? 'แก้ตาราง' : 'ตั้งเอง')}</div>${moreBox('wded', dedEd('wd', wz.ded || dedStd()) +
-        `<div class="row" style="margin-top:8px"><button class="small-btn" id="wdSave" style="flex:1">ใช้ตารางนี้</button>${wz.ded ? '<button class="small-btn ghost" id="wdStd">กลับไปใช้มาตรฐาน</button>' : ''}</div>`)}</div>
-      <div class="card" style="padding:6px 18px">${shiftEd('ws', wz.sh)}<div class="err" id="wsErr">${esc(shiftEdErr(wz.sh))}</div></div>
-      <div class="muted center">เปลี่ยนตัวเลขทีหลังได้ในหน้าตั้งค่าร้าน</div>${nav(!shiftEdErr(wz.sh))}`;
-  } else if (st === 3) {
-    const sc = staffCheck();
-    const opts = sel => wz.depts.map(d => `<option ${d === sel ? 'selected' : ''}>${esc(d)}</option>`).join('') + '<option value="__new">＋ เพิ่มตำแหน่งใหม่…</option>';
-    const rows = wz.staff.map((p, i) => `<div class="srow">
-        <div class="r"><input class="n" data-i="${i}" data-f="name" value="${esc(p.name)}" placeholder="ชื่อเล่น" maxlength="20" aria-label="ชื่อเล่นคนที่ ${i + 1}">
-          <input class="w" type="number" inputmode="numeric" min="0" data-i="${i}" data-f="wage" value="${esc(p.wage)}" placeholder="บาท/วัน" aria-label="เงินต่อวันคนที่ ${i + 1}">
-          <button class="x" data-del="${i}" aria-label="ลบคนที่ ${i + 1}">✕</button></div>
-        <div class="r"><select class="d" data-i="${i}" data-f="dept" aria-label="ตำแหน่งคนที่ ${i + 1}">${opts(p.dept)}</select>
-          <label class="chk"><input type="checkbox" data-i="${i}" data-f="manager" ${p.manager ? 'checked' : ''}>ผู้จัดการ</label></div>
-        ${wz.sh.on ? `<div class="r"><span class="muted" style="font-size:15px;flex:none">กะประจำ</span><select class="d" data-i="${i}" data-f="shift" aria-label="กะประจำคนที่ ${i + 1}">${wz.sh.list.map(x => `<option ${x.name === (p.shift || wz.sh.list[0].name) ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>` : ''}
-        <div class="err" id="serr${i}">${esc(sc.errs[i] || '')}</div></div>`).join('');
-    h = `${steps}<div class="stepname">ขั้น 3 · พนักงาน</div>
-      <div class="card"><div class="muted" style="margin-bottom:10px">ใส่ทีละคน: ชื่อเล่น · เงินต่อวัน · ตำแหน่ง · ${esc(wz.owner || 'เจ้าของร้าน')} ถูกเพิ่มเป็นเจ้าของให้แล้ว</div>
-        ${rows || '<div class="muted center" style="margin-bottom:10px">ยังไม่มีพนักงาน — เพิ่มทีหลังได้</div>'}
-        <button class="btn quiet" id="wAdd" style="margin:0">＋ เพิ่มพนักงาน</button>
-        ${wz.addDept ? `<div class="row" style="flex-wrap:nowrap;margin-top:12px"><input id="wDeptNew" placeholder="ชื่อตำแหน่งใหม่ เช่น บาริสต้า" style="flex:1;min-width:0" maxlength="20">
-          <button class="small-btn" id="wDeptAdd">เพิ่ม</button></div>` : ''}
-        <div class="more">${moreBtn('wpaste', 'วางรายชื่อทีเดียว')}</div>
-        ${moreBox('wpaste', `<div class="field" style="margin:0"><label for="wPaste">ชื่อ ค่าแรง ตำแหน่ง (บรรทัดละคน)</label>
-          <textarea id="wPaste" placeholder="หนึ่ง 500 ครัว&#10;แอน 420 หน้าร้าน">${esc(wz.paste)}</textarea></div>
-          <button class="small-btn" id="wPasteGo" style="margin-top:8px;width:100%">เติมเป็นการ์ดพนักงาน</button>`)}</div>
-      ${nav(sc.ok)}`;
-  } else {
-    const sc = staffCheck(), t = TYPES.filter(x => x.id === wz.type)[0] || TYPES[0];
-    if (BILLING_ON && !wz.until) { wz.until = addMonthKey(1); saveWz(); }
-    const row = (a, b) => `<div class="item"><div class="main muted" style="font-size:17px">${a}</div><div style="font-weight:700;text-align:right">${b}</div></div>`;
-    const mgr = sc.list.filter(x => x.manager).map(x => x.name);
-    h = `${steps}<div class="stepname">ขั้น 4 · สรุป</div><div class="card"><div class="list">
-      ${row('ชื่อร้าน', esc(wz.name))}${row('เจ้าของ', esc(wz.owner))}
-      ${row('เวลา', `${esc(wz.open)}–${esc(wz.close)}${wz.holidays.length ? ' · หยุด ' + esc(wz.holidays.join(' ')) : ''}`)}
-      ${row('ตำแหน่งร้าน', wz.lat !== null ? 'ได้แล้ว · รัศมี 150 ม.' : '<span style="color:var(--warn)">ยังไม่มี</span>')}
-      ${row('ประเภท', esc(t.name))}
-      ${row('รอบจ่ายเงิน', esc(CYCLES.filter(x => x[0] === wz.cyc.kind)[0][1] + ' · ' + cycleTxt(wz.cyc).split(' · งวดนี้')[0]))}
-      ${row('กะ', wz.sh.on ? esc(wz.sh.list.map(x => `${x.name} ${x.in}–${x.out}`).join(' · ')) : 'ไม่มี (เวลาเดียวกันทั้งร้าน)')}
-      ${row('OT', wz.ot ? esc(otTxt()) : 'ไม่มี')}${row('ค่าอาหาร', wz.food ? `วันละ ${baht(wz.foodBaht)} บาท` : 'ไม่มี')}${row('หักสาย', wz.fine ? esc(fineTxt()) : 'ไม่หัก')}
-      ${row('พนักงาน', `${sc.list.length + 1} คน (รวมเจ้าของ)${mgr.length ? '<br><span class="muted" style="font-size:15px">ผู้จัดการ: ' + esc(mgr.join(', ')) + '</span>' : ''}`)}</div>
-      ${BILLING_ON ? `<div class="field" style="margin:14px 0 0"><label for="wUntil">ค่าบริการครบกำหนด (รายเดือน)</label><input type="date" id="wUntil" value="${esc(wz.until)}">
-        <span class="muted" style="font-size:15px">ตั้งต้นอีก 1 เดือน · ใกล้ครบระบบเตือนทุกคนในร้านเอง</span></div>` : ''}</div>
-      <div class="note ok" style="margin-bottom:12px">สร้างแล้วยังแก้ทุกอย่างได้</div>
-      ${nav(!busy.adminCreateShop && sc.ok, busy.adminCreateShop ? '<span class="busy">กำลังสร้าง</span>' : 'สร้างร้าน')}`;
-  }
-  app.innerHTML = h;
-
-  const $ = id => document.getElementById(id);
-  const bind = (id, key, ev) => { const el = $(id); if (el) el[ev || 'oninput'] = () => { wz[key] = el.type === 'checkbox' ? el.checked : el.value; saveWz(); if (id === 'wName' || id === 'wOwner') { const nx = $('wzNext'); if (nx) nx.disabled = !okName(); } }; };
-  bind('wName', 'name'); bind('wOwner', 'owner'); bind('wEmail', 'email'); bind('wOpen', 'open', 'onchange'); bind('wClose', 'close', 'onchange'); bind('wUntil', 'until', 'onchange');
-  // ขั้น 1: ตำแหน่งร้านจากลิงก์ / ตำแหน่งตอนนี้
-  wireLoc('wl', (lat, lng) => { wz.lat = lat; wz.lng = lng; wz.gps = ''; saveWz(); if (adm.view === 'wizard') renderWizard(app); toast('ได้ตำแหน่งร้านแล้วน้า~', 'ok', 3000); },
-          b => { wz.gps = b; if (adm.view === 'wizard' && wz.step === 1) renderWizard(app); });
-  app.querySelectorAll('[data-d]').forEach(b => b.onclick = () => {
-    const i = wz.holidays.indexOf(b.dataset.d);
-    if (i >= 0) wz.holidays.splice(i, 1); else wz.holidays.push(b.dataset.d);
-    saveWz(); renderWizard(app);
-  });
-  // ขั้น 2: ประเภท + สวิตช์ + ปรับตัวเลข (พิมพ์แล้วไม่วาดใหม่ ช่องไม่หลุด)
-  app.querySelectorAll('[data-type]').forEach(b => b.onclick = () => {
-    const t = TYPES.filter(x => x.id === b.dataset.type)[0];
-    wz.type = t.id;
-    if (t.id !== 'custom') { wz.ot = t.ot; wz.food = t.food; wz.otBaht = t.otBaht; wz.foodBaht = t.foodBaht; }
-    saveWz(); renderWizard(app);
-  });
-  ['ot', 'food', 'fine'].forEach(k => { const el = $('w_' + k); if (el) el.onchange = () => { wz[k] = el.checked; if (!el.checked && wz.tune === k) wz.tune = ''; saveWz(); renderWizard(app); }; });
-  app.querySelectorAll('[data-tune]').forEach(b => b.onclick = () => { wz.tune = wz.tune === b.dataset.tune ? '' : b.dataset.tune; saveWz(); renderWizard(app); });
-  if (st === 2) {
-    if ($('wdSave')) $('wdSave').onclick = () => { wz.ded = readDed('wd', wz.ded || dedStd()).map((x, i) => Object.assign({ day: (wz.ded || dedStd())[i].day }, x)); moreOpen = ''; saveWz(); renderWizard(app); };
-    if ($('wdStd')) $('wdStd').onclick = () => { wz.ded = null; moreOpen = ''; saveWz(); renderWizard(app); };
-    wireCycle('wc', wz.cyc, soft => { saveWz(); if (!soft) renderWizard(app); }, () => { wz.tune = wz.tune === 'cyc' ? '' : 'cyc'; saveWz(); renderWizard(app); });
-    wireShiftEd('ws', wz.sh, soft => {
-      saveWz();
-      if (!soft) return renderWizard(app);
-      const e = shiftEdErr(wz.sh), el = $('wsErr'), nx = $('wzNext'); if (el) el.textContent = e; if (nx) nx.disabled = !!e;
-    });
-  }
-  app.querySelectorAll('[data-num]').forEach(el => el.oninput = () => {
-    wz[el.dataset.num] = el.value === '' ? '' : Math.max(0, +el.value); saveWz();
-    const so = $('sub_ot'), sf = $('sub_food'), sl = $('sub_fine');
-    if (so) so.textContent = otTxt(); if (sf) sf.textContent = `วันละ ${baht(wz.foodBaht)} บาท`; if (sl) sl.textContent = fineTxt();
-  });
-  // ขั้น 3: การ์ดพนักงาน
-  const recheck = () => { const sc = staffCheck(); sc.errs.forEach((e, i) => { const el = $('serr' + i); if (el) el.textContent = e || ''; }); const nx = $('wzNext'); if (nx) nx.disabled = !sc.ok; };
-  app.querySelectorAll('[data-f]').forEach(el => {
-    const i = +el.dataset.i, f = el.dataset.f;
-    if (f === 'name' || f === 'wage') el.oninput = () => { wz.staff[i][f] = el.value; saveWz(); recheck(); };
-    if (f === 'manager') el.onchange = () => { wz.staff[i].manager = el.checked; saveWz(); };
-    if (f === 'shift') el.onchange = () => { wz.staff[i].shift = el.value; saveWz(); };
-    if (f === 'dept') el.onchange = () => {
-      if (el.value === '__new') { wz.addDept = true; wz.addDeptFor = i; saveWz(); renderWizard(app); const n = $('wDeptNew'); if (n) n.focus(); return; }
-      wz.staff[i].dept = el.value; saveWz();
-    };
-  });
-  app.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { wz.staff.splice(+b.dataset.del, 1); saveWz(); renderWizard(app); });
-  const add = $('wAdd');
-  if (add) add.onclick = () => {
-    const last = wz.staff[wz.staff.length - 1];
-    wz.staff.push({ name: '', wage: last && last.wage !== '' ? last.wage : '', dept: (last && last.dept) || wz.depts[0], manager: false });
-    saveWz(); renderWizard(app);
-    const ins = app.querySelectorAll('[data-f="name"]'); if (ins.length) ins[ins.length - 1].focus();
-  };
-  const dn = $('wDeptAdd');
-  if (dn) dn.onclick = () => {
-    const v = $('wDeptNew').value.trim().slice(0, 20);
-    if (!v) return toast('พิมพ์ชื่อตำแหน่งก่อนนะ', 'bad');
-    if (wz.depts.indexOf(v) < 0) wz.depts.push(v);
-    if (wz.staff[wz.addDeptFor]) wz.staff[wz.addDeptFor].dept = v;
-    wz.addDept = false; saveWz(); renderWizard(app);
-  };
-  const pa = $('wPaste'); if (pa) pa.oninput = () => { wz.paste = pa.value; saveWz(); };
-  const pg = $('wPasteGo');
-  if (pg) pg.onclick = () => {
-    const p = parsePaste(wz.paste);
-    if (p.errs.length) return toast(p.errs.join('\n'), 'bad', 9000);
-    if (!p.staff.length) return toast('ยังไม่มีรายชื่อ', 'bad');
-    wz.staff = wz.staff.filter(x => String(x.name || '').trim());
-    p.staff.forEach(x => { const d = x.dept || wz.depts[0]; if (wz.depts.indexOf(d) < 0) wz.depts.push(d); wz.staff.push({ name: x.name, wage: x.wage, dept: d, manager: false }); });
-    wz.paste = ''; moreOpen = ''; saveWz(); renderWizard(app);
-    toast(`เติม ${p.staff.length} คนแล้วน้า~`, 'ok', 3000);
-  };
-  $('wzBack').onclick = () => {
-    if (wz.step === 1) { adm = { view: 'home' }; renderAdmin(); loadAdmin(); return; }
-    wz.step--; saveWz(); renderWizard(app);
-  };
-  $('wzNext').onclick = async () => {
-    if (wz.step < 4) { wz.step++; saveWz(); renderWizard(app); window.scrollTo(0, 0); return; }
-    const sc = staffCheck();
-    const res = await act('adminCreateShop', { name: wz.name.trim(), owner: wz.owner.trim(), ownerEmail: (wz.email || '').trim(), lat: wz.lat, lng: wz.lng,
-      open: wz.open, close: wz.close, holidays: wz.holidays, type: wz.type, ot: wz.ot, food: wz.food, fine: wz.fine,
-      otBaht: wz.otBaht, otFirst: wz.otFirst, otStep: wz.otStep, foodBaht: wz.foodBaht,
-      fineBaht: wz.fineBaht, graceMin: wz.graceMin, passFee: wz.passFee,
-      staff: sc.list.map(x => Object.assign({}, x, { shift: wz.sh.on ? (x.shift || wz.sh.list[0].name) : '' })), until: BILLING_ON ? (wz.until || 'none') : 'none',
-      cycle: wz.cyc.kind, cutDay: wz.cyc.cut, cutDow: wz.cyc.dow, shifts: { on: wz.sh.on, list: wz.sh.on ? wz.sh.list : [] },
-      deduct: wz.ded ? wz.ded.map(x => ({ dow: x.dow, v: x.v })) : null });
-    if (res && res.ok) {
-      adm = { view: 'done', res: Object.assign({ owner: wz.owner.trim() }, res) }; wz = WZ_NEW();
-      if (!PRACTICE) try { localStorage.removeItem(WZ_KEY); } catch (e) {}   // โหมดฝึก: ร่างร้านจริงที่ทำค้างไว้ต้องอยู่ครบ
-      renderAdmin();
-    } else renderWizard(app);
-  };
-}
-
-function renderDone(app) {
-  const r = adm.res, id = r.shop.id;
-  app.innerHTML = `
-    <div class="card hero" style="background:var(--brand-500);border-color:var(--brand-500)"><div class="hm">${nongSvg('party', 120)}</div>
-      <h2 style="margin:4px 0 0;font-size:26px">สร้างร้านเสร็จแล้ว!</h2><div style="font-weight:700">${esc(r.shop.name)}</div></div>
-    <div class="card"><div class="row" style="flex-wrap:nowrap;align-items:center;gap:14px"><div class="qr" id="qrBox"></div>
-      <div style="min-width:0"><div class="muted" style="font-weight:700">รหัสร้าน</div><div class="bigcode">${esc(id)}</div>
-        <div class="muted" style="font-weight:700;margin-top:6px">รหัส 4 ตัว</div><div class="bigcode" style="font-size:28px">${esc(r.code)}</div></div></div>
-      ${r.link ? `<div class="row" style="margin-top:12px"><input value="${esc(r.link)}" readonly style="flex:1" id="dLink"><button class="small-btn" id="dCopy">ก๊อปลิงก์</button></div>` : '<div class="note warn">ยังไม่ได้ตั้ง LIFF_ID — ลิงก์ยังสร้างไม่ได้</div>'}</div>
-    <div class="card"><h2>เหลืออีก 3 อย่าง (ทำในไลน์ ไม่ต้องเขียนโค้ด)</h2>
-      <div class="ck"><b class="n">1</b><div>เชิญบอท <b>โคตรพร้อม</b> เข้ากลุ่มไลน์ของร้าน</div></div>
-      <div class="ck"><b class="n">2</b><div>เจ้าของแตะปุ่ม <b>เปิดแอปเพื่อผูกกลุ่ม</b> ในข้อความของน้องพร้อม แล้วกด "ผูกกลุ่มนี้"<br><span class="muted">หรือพิมพ์ในกลุ่ม <code>ผูกร้าน ${esc(id)} ${esc(r.code)}</code></span></div></div>
-      <div class="ck"><b class="n">3</b><div>ส่งลิงก์/QR ให้ทุกคน แตะแล้วเลือกชื่อตัวเอง + ใส่รหัส ${esc(r.code)}<br><span class="muted">เจ้าของร้าน (${esc(adm.res.owner || '')}) ก็ทำแบบเดียวกัน</span></div></div>
-      ${r.gps ? '' : '<div class="note warn">ยังไม่มีตำแหน่งร้าน — แตะ "ดูพนักงานของร้านนี้" แล้ววางลิงก์ Google Maps ของร้าน (ทำที่ไหนก็ได้)</div>'}
-      ${BILLING_ON && r.until ? `<div class="note ok">ค่าบริการครบกำหนด ${dmy(r.until)} · ใกล้ครบระบบเตือนทุกคนในร้านเอง</div>` : ''}</div>
-    <button class="btn quiet" id="dShop">ดูพนักงานของร้านนี้</button><div class="gap"></div>
-    <button class="btn quiet" id="dHome">กลับหน้าร้านทั้งหมด</button>`;
-  drawQr(document.getElementById('qrBox'), r.link);
-  const c = document.getElementById('dCopy'); if (c) c.onclick = () => copyText(r.link);
-  document.getElementById('dShop').onclick = () => { adm = { view: 'shop', shop: id }; keepShop(); renderAdmin(); loadAdmin(); };
-  document.getElementById('dHome').onclick = () => { adm = { view: 'home' }; renderAdmin(); loadAdmin(); };
 }
 
 let admOpen = '', admLocBusy = '';
@@ -3312,22 +3047,6 @@ var HELP_STEPS = [
   { nw: 'g', mood: 'wink', say: 'ถ้าเห็นแถบ "🔄 มีแอปรุ่นใหม่" ด้านบน แตะ "อัปเดต" ได้เลย', sub: 'แอปโหลดรุ่นใหม่ให้เอง ไม่ต้องลบแอป · ป้ายรุ่นอยู่ในปุ่ม "?"', next: 'เข้าใจแล้ว' }];
 var BOSS_HELP = HELP_STEPS;
 // สร้างร้าน 4 ขั้น (ใช้ทั้งบทโหมดแอดมิน และตอนเปิดหน้าสร้างร้านตรงๆ)
-var WZ_LESSON = [
-  { sel: '#wName', type: 1, mood: 'search', say: 'ขั้น 1: ใส่ชื่อร้าน', sub: 'ลองพิมพ์ดู เช่น ร้านตัวอย่าง' },
-  { sel: '#wOwner', type: 1, mood: 'search', say: 'ชื่อเล่นเจ้าของร้าน (คำเดียว)', sub: 'เจ้าของจะถูกเพิ่มเป็นคนแรกของร้าน' },
-  { sel: '#wlLink', opt: 1, mood: 'happy', say: 'ตำแหน่งร้าน: วางลิงก์ Google Maps ของร้าน', sub: 'ยังไม่มีก็ข้ามได้ ตั้งทีหลังในหน้าร้าน · ไม่มีตำแหน่ง พนักงานยังเข้างานไม่ได้', next: 'เข้าใจแล้ว' },
-  { sel: '#app .days', opt: 1, mood: 'happy', say: 'เวลาเข้างาน ปิดร้าน และวันหยุดร้าน', sub: 'แตะวันที่ร้านหยุดเป็นประจำ', next: 'เข้าใจแล้ว' },
-  { sel: '#wzNext', tap: 1, mood: 'wink', say: 'แตะ "ถัดไป"' },
-  { sel: '#app .types', mood: 'search', say: 'ขั้น 2: เลือกประเภทร้าน ระบบตั้งตัวเลขเริ่มต้นให้', sub: 'OT ค่าอาหาร หักสาย เปิด/ปิด และแตะ "ปรับตัวเลข" แก้ได้', next: 'เข้าใจแล้ว' },
-  { sel: '#wzNext', tap: 1, mood: 'wink', say: 'รอบจ่ายเงินกับกะอยู่ด้านล่าง ตั้งทีหลังได้ แตะ "ถัดไป"' },
-  { sel: '#wAdd', tap: 1, mood: 'happy', say: 'ขั้น 3: เพิ่มพนักงานทีละคน แตะ "+ เพิ่มพนักงาน"', sub: 'มีหลายคน แตะ "วางรายชื่อทีเดียว" ได้' },
-  { sel: '#app .srow input.n', type: 1, mood: 'search', say: 'ใส่ชื่อเล่น (คำเดียว)' },
-  { sel: '#app .srow input.w', type: 1, mood: 'search', say: 'ใส่เงินต่อวัน', sub: 'ติ๊ก "ผู้จัดการ" ถ้าคนนี้ช่วยดูแลร้าน' },
-  { sel: '#wzNext', tap: 1, mood: 'wink', say: 'แตะ "ถัดไป"' },
-  { sel: '#wzNext', tap: 1, mood: 'happy', say: 'ขั้น 4: ตรวจสรุป แล้วแตะ "สร้างร้าน"', sub: 'ในโหมดฝึกไม่สร้างร้านจริง' },
-  { sel: '#app .bigcode', mood: 'party', say: 'สร้างเสร็จ! ได้รหัสร้าน รหัส 4 ตัว ลิงก์ และ QR', sub: 'พนักงานแตะลิงก์ เลือกชื่อตัวเอง แล้วใส่รหัส 4 ตัว', next: 'เข้าใจแล้ว' },
-  { sel: '#app .ck', mood: 'wink', say: 'เหลืออีก 3 อย่างในไลน์: เชิญบอทเข้ากลุ่ม ผูกกลุ่ม ส่งลิงก์', sub: 'เจ้าของแตะปุ่ม "เปิดแอปเพื่อผูกกลุ่ม" ในข้อความของน้องพร้อม ไม่ต้องพิมพ์รหัส', next: 'เข้าใจแล้ว' },
-  { say: 'เย้~ สร้างร้านเป็นแล้ว!', sub: 'ร้านในโหมดฝึกไม่ได้สร้างจริง · อยากฝึกอีกรอบ แตะ "?" มุมขวาบน แล้วเลือก 🎓', next: 'เสร็จแล้ว', mood: 'party' }];
 var LESSONS = {
   time: { title: 'ลงเวลา', keys: ['time', 'my'], ok: () => !S.me.noClock, steps: [
     { say: 'สวัสดีน้า~ น้องพร้อมจะพาลงเวลาทีละขั้น', sub: T_IN, next: 'เริ่มเลย' },
@@ -3453,16 +3172,12 @@ var LESSONS = {
     { sel: '#app .card', mood: 'wink', say: 'แล้วแตะปุ่ม "เปิดร้านนี้" ด้านล่าง', sub: 'จากนั้นแตะชื่อตัวเอง แล้วใส่รหัส 4 ตัว', next: 'เข้าใจแล้ว' },
     { sel: '#goAdmin', opt: 1, mood: 'happy', say: 'คุณเป็นผู้ให้บริการ แตะตรงนี้เข้าโหมดแอดมินได้', sub: 'สร้างร้าน · ดูร้านทั้งหมด', next: 'เข้าใจแล้ว' },
     END('เย้~ รู้วิธีเข้าร้านแล้ว!')] },
-  'adm.home': { title: 'โหมดแอดมิน', keys: ['adm.home', 'adm.wz'], bare: 1, ok: () => tab === 'admin' && IS_ADMIN, prep: () => { wz = WZ_NEW(); }, steps: [
-    { say: 'นี่คือโหมดแอดมิน ดูร้านทั้งหมดและสร้างร้านใหม่', sub: 'นี่เป็นการฝึก สร้างร้านในโหมดฝึกจะไม่เกิดร้านจริง', next: 'เริ่มเลย' },
+  'adm.home': { title: 'โหมดแอดมิน', keys: ['adm.home'], bare: 1, ok: () => tab === 'admin' && IS_ADMIN, steps: [
+    { say: 'นี่คือโหมดแอดมิน ดูและจัดการร้าน', sub: 'นี่เป็นการฝึก ไม่มีอะไรเปลี่ยนในระบบจริง', next: 'เริ่มเลย' },
     { sel: '#app .stat3', opt: 1, mood: 'search', say: 'ตัวเลขสรุป: จำนวนร้าน พนักงาน และร้านที่ยังไม่ผูกกลุ่มไลน์', next: 'เข้าใจแล้ว' },
     { sel: '#app [data-shop]', opt: 1, mood: 'happy', say: 'ร้านทั้งหมดอยู่ตรงนี้ ใต้ชื่อคือรหัสร้าน', sub: 'แตะร้านเพื่อเพิ่มพนักงาน ตั้งตำแหน่งร้าน หรือดูลิงก์', next: 'เข้าใจแล้ว' },
     { sel: '#aaName', opt: 1, nw: 'g', mood: 'search', say: 'ตั้งแอดมินเพิ่ม: ใส่ชื่อ และ LINE userId (ขึ้นต้นด้วย U)',
-      sub: 'ให้คนนั้นพิมพ์ "ไอดี" หาบอทเพื่อดู userId · แอดมินเห็นเฉพาะร้านที่ตัวเองสร้าง', next: 'เข้าใจแล้ว' },
-    { sel: '#aNew', tap: 1, mood: 'wink', say: 'มาลองสร้างร้านใหม่กัน แตะ "+ สร้างร้านใหม่"' }].concat(WZ_LESSON) },
-  'adm.wz': { title: 'สร้างร้าน', keys: ['adm.wz'], bare: 1, ok: () => tab === 'admin' && IS_ADMIN && adm.view === 'wizard',
-    prep: () => { wz = WZ_NEW(); adm = { view: 'wizard' }; }, steps: [
-    { say: 'สร้างร้านใหม่ใช้ 4 ขั้น น้องพร้อมจะพาทำ', sub: 'นี่เป็นการฝึก สร้างร้านในโหมดฝึกจะไม่เกิดร้านจริง', next: 'เริ่มเลย' }].concat(WZ_LESSON) },
+      sub: 'ให้คนนั้นพิมพ์ "ไอดี" หาบอทเพื่อดู userId · แอดมินเห็นเฉพาะร้านที่ตัวเองสร้าง', next: 'เข้าใจแล้ว' } ] },
   'adm.shop': { title: 'จัดการร้าน', keys: ['adm.shop'], bare: 1, ok: () => tab === 'admin' && IS_ADMIN, steps: [
     { say: 'หน้านี้จัดการร้านเดียว: ลิงก์ พนักงาน ตำแหน่งร้าน', sub: 'นี่เป็นการฝึก แตะบันทึกในโหมดฝึก ของจริงไม่เปลี่ยน', next: 'เริ่มเลย' },
     { sel: '#app .card', mood: 'happy', say: 'ลิงก์และรหัสร้าน ส่งให้พนักงานในกลุ่มไลน์', sub: 'ป้าย "ยังไม่ผูกกลุ่ม" = ยังไม่ได้เชิญบอทเข้ากลุ่มร้าน', next: 'เข้าใจแล้ว' },
@@ -3516,7 +3231,7 @@ function tutSync() {   // หลังได้ข้อมูลสดจาก
   }
   tutHook();                                           // ข้อมูลสดมาแล้ว: หน้านี้ยังไม่เคยเรียน → เริ่มสอน
 }
-var tutPage = () => tab === 'admin' ? 'adm.' + (adm.view === 'wizard' || adm.view === 'done' ? 'wz' : adm.view) :
+var tutPage = () => tab === 'admin' ? 'adm.' + adm.view :
   !S ? (NO_SHOP && !NO_SHOP.locked ? 'noshop' : '') : ownMode ? '' : !S.registered ? (regMode || S.claim ? '' : 'reg') : joinMode ? '' : tab === 'boss' ? 'boss.' + bossTab : tab;
 
 /** เรียกท้ายการวาดทุกหน้า: ใส่ปุ่ม 🎓 + เปิดหน้านี้ครั้งแรก = สอนเอง */
@@ -3704,8 +3419,6 @@ function practiceApi(action, b) {
     Object.assign(s, { registered: true, me: Object.assign({}, s.me, { name: b.name || 'คุณ' }) });
     return res({ ok: true, text: `✅ (ฝึก) ลงทะเบียนเป็น ${b.name || ''} แล้ว · ของจริงยังไม่ผูก`, state: st() });
   }
-  if (action === 'adminCreateShop') return res({ ok: true, text: '✅ (ฝึก) สร้างร้านแล้ว · ของจริงไม่ได้สร้าง', shop: { id: 'FAKE01', name: b.name || 'ร้านตัวอย่าง' },
-    code: '1234', link: 'https://liff.line.me/ตัวอย่าง?shop=FAKE01', gps: b.lat !== null && b.lat !== undefined });
   return res({ ok: true, text: '✅ (ฝึก) บันทึกแล้ว · ของจริงไม่เปลี่ยน', state: st() });
 }
 
@@ -3716,7 +3429,7 @@ function startTut(k, auto, news) {
   clearTimeout(tutWait); tutWait = null;
   TUT_GEN++;
   REAL = { S, tab, bossTab, bossCache, myText, auditData, auditPeriod, leaveSel: leaveSel.slice(), leaveType, bossOpen, mgReason, bossDate, shiftSel, pendingShare, scroll: window.scrollY,
-    adm: JSON.parse(JSON.stringify(adm)), admData, admOpen, wz: JSON.parse(JSON.stringify(wz)), regMode, regPick, regCode, regRe, regBr, regRole, NO_SHOP, lvWhy };
+    adm: JSON.parse(JSON.stringify(adm)), admData, admOpen, regMode, regPick, regCode, regRe, regBr, regRole, NO_SHOP, lvWhy };
   PRACTICE = practiceData(L0);
   TUT_AUTO = !!auto;
   if (!L0.bare) S = JSON.parse(JSON.stringify(PRACTICE.S));
@@ -3743,7 +3456,7 @@ function endTut(done) {
   S = R.S; tab = R.tab; bossTab = R.bossTab; bossCache = R.bossCache; myText = R.myText; auditData = R.auditData; auditPeriod = R.auditPeriod;
   leaveSel = R.leaveSel; leaveType = R.leaveType; bossOpen = R.bossOpen; mgReason = R.mgReason; bossDate = R.bossDate; shiftSel = R.shiftSel;
   pendingShare = R.pendingShare; armed = ''; moreOpen = ''; lvWhy = R.lvWhy || '';
-  adm = R.adm; admData = R.admData; admOpen = R.admOpen; wz = R.wz; regMode = R.regMode; regPick = R.regPick; regCode = R.regCode; regRe = R.regRe; regBr = R.regBr; regRole = R.regRole; NO_SHOP = R.NO_SHOP;
+  adm = R.adm; admData = R.admData; admOpen = R.admOpen; regMode = R.regMode; regPick = R.regPick; regCode = R.regCode; regRe = R.regRe; regBr = R.regBr; regRole = R.regRole; NO_SHOP = R.NO_SHOP;
   document.getElementById('tut').hidden = true;
   tutMark((done ? L.keys : [TUT.k]).concat(tutNewKeys(TUT.k)));   // ข้าม = หน้านี้ไม่สอนเองอีก (กด 🎓 ฝึกได้เสมอ) · ของใหม่ก็นับว่าเห็นแล้ว
   if (!S && tab !== 'admin') renderNoShop(); else render();
