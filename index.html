@@ -400,7 +400,7 @@ const MON = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','ม�
 const MON_FULL = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 
 let S = null;            // สถานะล่าสุดจากเซิร์ฟเวอร์
-const APP_V = '2026-12-23a';
+const APP_V = '2026-12-23b';
 const KS = ':' + String(API_URL).slice(-24);   // ต่อท้ายคีย์ localStorage ทุกตัว กันชนกับระบบอื่นที่ใช้โดเมน github.io เดียวกัน
 const LK = 'kp.liff:' + String(API_URL).slice(-24);   // คีย์จำ LIFF ID แยกตามระบบ   // รุ่นหน้าแอป — ขึ้นท้ายจอ ไว้เช็คว่าอัปไฟล์ใหม่ขึ้น GitHub แล้วจริง (แก้ทุกครั้งที่ปล่อยรุ่นใหม่)
 /** ป้ายท้ายจอ: รุ่นหน้าแอป + เปิดจากที่ไหน (กลุ่ม = กดเข้างานแล้วแจ้งกลุ่มเองได้) */
@@ -685,14 +685,14 @@ function markSending() {
 async function act(action, extra, optimistic) {
   if (busy[action]) { toast('⏳ กำลังส่งอยู่ รอแป๊บนะ', 'warn', 2500); return null; }
   const rid = pendingRid(action);
-  busy[action] = true;
+  busy[action] = true; ACT_N++;
   const unmark = optimistic ? null : markSending();   // เปลี่ยนจอทันทีอยู่แล้ว ไม่ต้องหมุนที่ปุ่ม
   const before = S ? JSON.parse(JSON.stringify(S)) : null;
   if (optimistic && S) { optimistic(S); render(); }
   let res = null, lastErr = null;
   const t0 = Date.now();
   for (let i = 0; i < 3 && !res; i++) {
-    try { res = await api(action, Object.assign({ rid }, extra || {})); }
+    try { res = await api(action, Object.assign({ rid }, CONFIRM_ACT[action] ? { lite: 1 } : {}, extra || {})); }
     catch (e) { lastErr = e; await sleep(1000 * (i + 1) * (i + 1)); }
   }
   const apiMs = Date.now() - t0;
@@ -708,12 +708,29 @@ async function act(action, extra, optimistic) {
   clearPending(action);
   if (res.update) { MUST_UPD = true; renderUpd(); }
   if (res.ok && action !== 'setSetting' && action !== 'setRole') moreOpen = '';
-  if (res.state && res.state.ok) setState(res.state); else render();
+  if (res.state && res.state.ok) setState(res.state);
+  else { if (!res.ok && before && optimistic) S = before; render(); }
+  if (CONFIRM_ACT[action] && !res.state && !PRACTICE) afterTap(res, extra);
   if ((res.text || res.error) && showDone(action, res, apiMs)) { /* จอยืนยันเต็มจอแทน toast */ }
   else if (res.text) toast(res.text + '\n' + (res.ok ? nong('ok') : nong('error')), res.ok ? 'ok' : 'bad', res.ok ? 6000 : 9000);
   else if (res.error) toast(res.error, 'bad', 9000);
   if (res.ok && res.share) shareToGroup(res.share, res.shareCard);
   return res;
+}
+
+/** รอบ 23b: เซิร์ฟเวอร์ตอบผลเข้า/เลิกงานก่อน แล้วค่อยโหลดจอล่าสุดเงียบๆ (พนักงานไม่ต้องยืนรอ) */
+let ACT_N = 0;                                           // นับการกด: จอที่โหลดก่อนกดครั้งใหม่ ห้ามมาทับผลใหม่
+async function afterTap(res, x) {
+  const n = ACT_N;
+  if (res.far && x) api('farLog', { lat: x.lat, lng: x.lng, acc: x.acc, age: x.age }).catch(() => {});
+  for (let i = 0; i < 3; i++) {
+    try {
+      const j = await api('state');
+      if (anyBusy() || PRACTICE || n !== ACT_N) return;                 // กดอย่างอื่นต่อแล้ว ผลของปุ่มนั้นจะอัปเดตจอเอง
+      if (j && j.ok) { setState(j); return; }
+    } catch (e) {}
+    await sleep(2000 * (i + 1));
+  }
 }
 
 function pendingRid(action) {
@@ -1670,7 +1687,7 @@ function showDone(action, res, ms) {
   const title = !ok ? `ยังไม่ได้บันทึก${CONFIRM_ACT[action]}` : already ? 'บันทึกไว้ก่อนแล้ว' : `บันทึก${CONFIRM_ACT[action]}แล้ว`;
   const pf = LAST_PERF && action === 'checkin' ? LAST_PERF : null;
   const perf = [pf ? `หาตำแหน่ง ${(pf.gps / 1000).toFixed(1)} วิ${pf.warm ? ' (เตรียมไว้แล้ว)' : ''}` : '',
-                ms !== undefined ? `ส่งบันทึก ${(ms / 1000).toFixed(1)} วิ` : ''].filter(String).join(' · ');
+                ms !== undefined ? `ส่งบันทึก ${(ms / 1000).toFixed(1)} วิ${res.ms ? ` (เซิร์ฟเวอร์ ${(res.ms / 1000).toFixed(1)})` : ''}` : ''].filter(String).join(' · ');
   el.className = ok ? 'ok' : 'bad';
   el.innerHTML = `<div class="box" role="dialog" aria-live="assertive"><div class="big">${ok ? '✅' : '❌'}</div><h2>${esc(title)}</h2>
     <pre>${esc(txt)}</pre>${ok || /กดปุ่มเดิม|กดใหม่/.test(txt) ? '' : '<div class="muted" style="margin-top:8px">กดปุ่มเดิมอีกครั้งได้เลย ระบบไม่บันทึกซ้ำ</div>'}
